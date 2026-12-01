@@ -1,4 +1,4 @@
-const CACHE_NAME = "acsc-control-v0.13";
+const CACHE_NAME = "acsc-control-v0.13.1";
 
 const FILES_TO_CACHE = [
     "./index.html",
@@ -7,29 +7,33 @@ const FILES_TO_CACHE = [
     "./logo.png",
     "./icon-192.png",
     "./icon-512.png",
-    "./manifest.json"
+    "./manifest.json",
+    "./pwa-tools.js",
+    "./share-qr.png"
 ];
 
-// Installation et sauvegarde des fichiers
+// Installation et sauvegarde des fichiers actualisés
 self.addEventListener("install", event => {
     event.waitUntil(
-        caches.open(CACHE_NAME)
-            .then(cache => cache.addAll(FILES_TO_CACHE))
-            .then(() => self.skipWaiting())
+        caches.open(CACHE_NAME).then(cache =>
+            cache.addAll(FILES_TO_CACHE.map(file =>
+                new Request(new URL(file, self.registration.scope), {
+                    cache: "reload"
+                })
+            ))
+        )
     );
 });
 
-// Suppression des anciennes versions du cache
+// Activation après fermeture des clients de l'ancienne version
 self.addEventListener("activate", event => {
     event.waitUntil(
         caches.keys().then(keys =>
             Promise.all(
-                keys
-                    .filter(key =>
-                        key.startsWith("acsc-control-") &&
-                        key !== CACHE_NAME
-                    )
-                    .map(key => caches.delete(key))
+                keys.filter(key =>
+                    key.startsWith("acsc-control-") &&
+                    key !== CACHE_NAME
+                ).map(key => caches.delete(key))
             )
         ).then(() => self.clients.claim())
     );
@@ -39,20 +43,24 @@ self.addEventListener("activate", event => {
 self.addEventListener("fetch", event => {
     const request = event.request;
     const url = new URL(request.url);
+    const scope = self.registration.scope;
+    const indexURL = new URL("./index.html", scope).href;
 
     if (request.method !== "GET") return;
     if (url.origin !== self.location.origin) return;
+    if (!url.href.startsWith(scope)) return;
 
     const appFiles = FILES_TO_CACHE.map(file =>
-        new URL(file, self.registration.scope).href
+        new URL(file, scope).href
     );
 
-    if (request.mode === "navigate") {
+    if (request.mode === "navigate" &&
+        (url.pathname === new URL(scope).pathname ||
+         url.pathname === new URL(indexURL).pathname)) {
         event.respondWith(
-            fetch(request).catch(() =>
-                caches.match(
-                    new URL("./index.html",
-                        self.registration.scope).href
+            caches.open(CACHE_NAME).then(cache =>
+                cache.match(indexURL).then(response =>
+                    response || fetch(request)
                 )
             )
         );
@@ -62,8 +70,10 @@ self.addEventListener("fetch", event => {
     if (!appFiles.includes(url.href)) return;
 
     event.respondWith(
-        caches.match(request).then(response =>
-            response || fetch(request)
+        caches.open(CACHE_NAME).then(cache =>
+            cache.match(request).then(response =>
+                response || fetch(request)
+            )
         )
     );
 });
