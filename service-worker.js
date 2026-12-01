@@ -1,4 +1,4 @@
-const CACHE_NAME = "acsc-control-v0.13.1";
+const CACHE_NAME = "acsc-control-v0.13.2";
 
 const FILES_TO_CACHE = [
     "./index.html",
