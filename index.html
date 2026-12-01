@@ -1,0 +1,189 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <meta name="theme-color" content="#101012">
+
+    <title>ACSC CONTROL</title>
+
+    <!-- CONFIGURATION PWA -->
+
+    <link rel="manifest" href="manifest.json">
+
+    <link rel="icon" type="image/png" href="icon-192.png">
+
+    <!-- COMPATIBILITÉ IPHONE ET IPAD -->
+
+    <link rel="apple-touch-icon" href="icon-192.png">
+
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="ACSC CONTROL">
+
+    <!-- FEUILLE DE STYLE -->
+
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <!-- EN-TÊTE DE L'APPLICATION -->
+
+    <header class="header">
+
+        <img id="club-logo" src="logo.png" alt="Logo du club">
+
+        <h1 id="app-name">ACSC CONTROL</h1>
+
+        <p>Gestion des panneaux sportifs</p>
+
+        <div id="connection-status">
+            Mode simulation
+        </div>
+
+    </header>
+
+
+    <!-- MENU PRINCIPAL -->
+
+    <main id="home-page">
+
+        <h2>Choisir un mode</h2>
+
+        <div class="menu-grid">
+
+            <button class="menu-button" data-page="shotclock">
+                <span class="menu-icon">24</span>
+                <h3>24 secondes</h3>
+                <p>Gestion du temps de possession</p>
+            </button>
+
+            <button class="menu-button" data-page="clock">
+                <span class="menu-icon">🕒</span>
+                <h3>Horloge</h3>
+                <p>Affichage de l'heure</p>
+            </button>
+
+            <button class="menu-button" data-page="tournament">
+                <span class="menu-icon">🏆</span>
+                <h3>Tournoi</h3>
+                <p>Gestion des matchs et des pauses</p>
+            </button>
+
+            <button class="menu-button" data-page="timer">
+                <span class="menu-icon">⏳</span>
+                <h3>Minuteur</h3>
+                <p>Compte à rebours personnalisé</p>
+            </button>
+
+            <button class="menu-button" data-page="stopwatch">
+                <span class="menu-icon">⏱️</span>
+                <h3>Chronomètre</h3>
+                <p>Mesure du temps écoulé</p>
+            </button>
+
+            <button class="menu-button" data-page="training">
+                <span class="menu-icon">🏀</span>
+                <h3>Entraînement</h3>
+                <p>Exercices et intervalles</p>
+            </button>
+
+            <button class="menu-button" data-page="show">
+                <span class="menu-icon">✨</span>
+                <h3>Spectacle</h3>
+                <p>Animations lumineuses</p>
+            </button>
+
+            <button class="menu-button" data-page="settings">
+                <span class="menu-icon">⚙️</span>
+                <h3>Paramètres</h3>
+                <p>Configuration et personnalisation</p>
+            </button>
+
+        </div>
+
+    </main>
+
+
+    <!-- SIMULATEUR DES PANNEAUX -->
+
+    <section class="simulator">
+
+        <h2>État des panneaux</h2>
+
+        <div class="panels">
+
+            <div class="panel-container">
+                <div id="panel-1" class="display">24</div>
+                <p>Panneau 1</p>
+            </div>
+
+            <div class="panel-container">
+                <div id="panel-2" class="display">24</div>
+                <p>Panneau 2</p>
+            </div>
+
+        </div>
+
+    </section>
+
+
+    <!-- PIED DE PAGE -->
+
+    <footer>
+
+        <p id="club-name">ACSC Basketball</p>
+        <p>Version 0.13 — Développement</p>
+
+    </footer>
+
+
+    <!-- PROGRAMME JAVASCRIPT -->
+
+    <script src="app.js"></script>
+
+
+    <!-- ACTIVATION DE LA PWA -->
+
+    <script>
+        if ("serviceWorker" in navigator) {
+
+            window.addEventListener("load", () => {
+
+                navigator.serviceWorker
+                    .register("./service-worker.js")
+                    .then(registration => {
+
+                        console.log(
+                            "ACSC CONTROL : PWA activée",
+                            registration.scope
+                        );
+
+                    })
+                    .catch(error => {
+
+                        console.error(
+                            "ACSC CONTROL : erreur PWA",
+                            error
+                        );
+
+                    });
+
+            });
+
+        } else {
+
+            console.log(
+                "ACSC CONTROL : service worker indisponible"
+            );
+
+        }
+    </script>
+
+</body>
+
+</html>
