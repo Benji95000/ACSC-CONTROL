@@ -1,0 +1,23 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ACSC AUTO TEST</title><style>body{background:#151515;color:white;font:18px system-ui;padding:20px}button,input{font:inherit;padding:12px;margin:8px 0;max-width:90%}button{background:#166534;color:white;border:0;border-radius:8px}pre{white-space:pre-wrap}</style><h1>ACSC AUTO TEST</h1><p id="status">Initialisation…</p><p id="saved"></p><button id="go" disabled>Rejoindre les panneaux</button><script>
+const local=location.hostname==='192.168.4.1';
+const home='https://benji95000.github.io/ACSC-CONTROL/test-auto.html';
+const panel='http://192.168.4.1/test-auto.html';
+const key='acsc-auto-test-only-v1';
+const status=document.getElementById('status'),saved=document.getElementById('saved'),go=document.getElementById('go');
+function jump(url,data){location.replace(url+'#'+encodeURIComponent(JSON.stringify(data)));}
+async function main(){
+let msg=null;if(location.hash){msg=JSON.parse(decodeURIComponent(location.hash.slice(1)));history.replaceState(null,'',location.pathname);}
+if(msg&&(!['save','ack','open'].includes(msg.type)||typeof msg.name!=='string'||msg.name.length>100||typeof msg.id!=='string'))throw Error('Message invalide');
+if(local){status.textContent='Interface locale ESP32';go.hidden=true;
+if(msg&&msg.type==='ack'){const pending=JSON.parse(localStorage.getItem(key+'-pending')||'null');if(pending&&pending.id===msg.id&&pending.name===msg.name){localStorage.removeItem(key+'-pending');status.textContent='SUCCÈS : retour automatique et sauvegarde confirmée';}else status.textContent='Retour reçu, confirmation non vérifiée';}
+const pending=JSON.parse(localStorage.getItem(key+'-pending')||'null');
+const input=document.createElement('input');input.value=pending?.name||msg?.name||'TEST AUTO 45';input.maxLength=100;document.body.append(input);
+const b=document.createElement('button');b.textContent='Enregistrer le favori';document.body.append(b);b.onclick=()=>{try{const name=input.value.trim();if(!name)return;const data={type:'save',name,id:Date.now().toString(36)+Math.random().toString(36).slice(2)};localStorage.setItem(key+'-pending',JSON.stringify(data));jump(home,data);}catch(e){status.textContent=e.message;}};return;}
+if(msg&&msg.type==='save'){localStorage.setItem(key,msg.name);if(localStorage.getItem(key)!==msg.name)throw Error('Sauvegarde non vérifiée');jump(panel,{...msg,type:'ack'});return;}
+saved.textContent='Favori principal : '+(localStorage.getItem(key)||'aucun');
+const reg=await navigator.serviceWorker.register('./test-auto-worker.js',{scope:'./test-auto.html',updateViaCache:'none'});
+for(let i=0;i<60;i++){if(reg.active?.state==='activated'&&await caches.match(home,{cacheName:'acsc-auto-test-v1'})){status.textContent='Prêt hors ligne';go.disabled=false;break;}await new Promise(r=>setTimeout(r,500));}
+if(go.disabled)throw Error('Cache non prêt');go.onclick=()=>jump(panel,{type:'open',name:localStorage.getItem(key)||'TEST AUTO 45',id:'open'});
+}
+main().catch(e=>status.textContent='Erreur : '+e.message);
+</script></html>
