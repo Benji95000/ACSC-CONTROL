@@ -26,15 +26,15 @@
 
         const states = {
             simulation: {
-                text: "Mode simulation",
+                text: "Connecter les panneaux",
                 color: "#ffb347"
             },
             connecting: {
-                text: "Recherche…",
+                text: "Connexion en cours…",
                 color: "#60a5fa"
             },
             connected: {
-                text: "Connecté",
+                text: "Panneaux connectés",
                 color: "#4ade80"
             }
         };
@@ -42,6 +42,7 @@
         const status = states[state];
 
         element.textContent = status.text;
+        element.disabled = state === "connecting";
         element.style.color = status.color;
         element.style.setProperty("--connection-color", status.color);
         element.dataset.state = state;
@@ -136,8 +137,16 @@
 
         const style = document.createElement("style");
         style.textContent = `
+            body .header { flex-wrap: wrap; }
             body .header #connection-status[data-state] {
-                font-size: 10px;
+                font-size: 16px;
+                font-weight: 600;
+                flex-basis: 100%;
+                min-height: 48px;
+                justify-content: center;
+                margin: 4px 0;
+                border-radius: 10px;
+                cursor: pointer;
                 flex-shrink: 0;
                 background: transparent;
                 border: 1px solid var(--connection-color);
@@ -150,6 +159,10 @@
         `;
         document.head.appendChild(style);
 
+        document.getElementById("connection-status").onclick = () => {
+            if (connected) { checkConnection(); return; }
+            if (window.ACSCJoinPanels) window.ACSCJoinPanels(); else checkConnection();
+        };
         updateStatus("simulation");
 
         checkConnection();
