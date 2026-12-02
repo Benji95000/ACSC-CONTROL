@@ -1,6 +1,6 @@
 
 /* ============================================
-   ACSC CONTROL - V0.14.10
+   ACSC CONTROL - V0.14.11
    Gestion automatique de la connexion ESP32
    ============================================ */
 
@@ -15,6 +15,7 @@
     const diag=window.ACSCDiag||[];
     let panel;
     function mark(name){diag.push(name+' : '+Math.round(performance.now())+' ms'); if(diag.length>40)diag.splice(12,diag.length-40); if(panel)panel.textContent=diag.join('\n');}
+    window.ACSCMark = mark;
     let checking = false;
     let failures = 0;
     let ready = false;
@@ -202,13 +203,10 @@
         );
     }
 
-    if (document.readyState === "loading") {
-        document.addEventListener(
-            "DOMContentLoaded",
-            startConnectionManager
-        );
-    } else {
+    if (document.getElementById("connection-status") && document.querySelector("footer")) {
         startConnectionManager();
+    } else {
+        document.addEventListener("DOMContentLoaded", startConnectionManager, {once:true});
     }
 
 })();
