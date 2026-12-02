@@ -7,13 +7,13 @@
 (() => {
     "use strict";
 
-    const LOCAL_ORIGIN = "http://192.168.4.1";
-    const isLocal = location.origin === LOCAL_ORIGIN;
-    const API_URL = isLocal ? "/api/status" : LOCAL_ORIGIN + "/api/status";
-    let lastProbe = null;
+    const API_URL = "http://192.168.4.1/api/status";
     const CHECK_INTERVAL = 5000;
     const REQUEST_TIMEOUT = 3000;
 
+    const diag=window.ACSCDiag||[];
+    let panel;
+    function mark(name){diag.push(name+' : '+Math.round(performance.now())+' ms'); if(diag.length>40)diag.splice(12,diag.length-40); if(panel)panel.textContent=diag.join('\n');}
     let checking = false;
     let connected = false;
     let deviceInfo = null;
@@ -57,8 +57,7 @@
         if (checking) return;
 
         checking = true;
-        const started = performance.now();
-        let result = "échec";
+        const started=performance.now(); mark("API début");
 
         if (!connected) {
             updateStatus("connecting");
@@ -74,7 +73,7 @@
 
             const response = await fetch(API_URL, {
                 method: "GET",
-                mode: isLocal ? "same-origin" : "cors",
+                mode: "cors",
                 cache: "no-store",
                 signal: controller.signal
             });
@@ -84,6 +83,7 @@
             }
 
             const data = await response.json();
+            mark("API réponse en "+Math.round(performance.now()-started)+" ms");
 
             if (
                 data.connected !== true ||
@@ -100,14 +100,15 @@
                 );
             }
 
-            result = "OK";
             connected = true;
             deviceInfo = data;
 
             updateStatus("connected");
+            mark("Bouton vert");
 
         } catch (error) {
 
+            mark("API échec après "+Math.round(performance.now()-started)+" ms ("+error.name+")");
             console.debug("ACSC CONTROL : diagnostic connexion", error);
 
             if (connected) {
@@ -125,22 +126,8 @@
 
             clearTimeout(timeout);
             checking = false;
-            lastProbe = `${result} — ${Math.round(performance.now()-started)} ms`;
-            showDiagnostics();
 
         }
-    }
-
-    function showDiagnostics() {
-        const el = document.getElementById("connection-diagnostics");
-        if (!el) return;
-        const nav = performance.getEntriesByType("navigation")[0];
-        const ms = n => Math.round(n) + " ms";
-        el.textContent = (isLocal ? "Interface ESP32" : "Interface principale") +
-            (nav ? " | Réponse HTML : " + ms(nav.responseStart) +
-            " | Fin HTML : " + ms(nav.responseEnd) +
-            " | Scripts prêts : " + ms(nav.domInteractive) : "") +
-            " | API : " + (lastProbe || "non testée");
     }
 
     // Informations disponibles pour les futurs modes
@@ -155,6 +142,7 @@
     // Démarrage automatique
     function startConnectionManager() {
 
+        panel=document.createElement('pre'); panel.style.cssText='white-space:pre-wrap;text-align:left;font-size:12px;padding:12px'; document.querySelector('footer').before(panel); mark('Gestion connexion prête');
         const style = document.createElement("style");
         style.textContent = `
             body .header { flex-wrap: wrap; }
@@ -180,24 +168,31 @@
         document.head.appendChild(style);
 
         document.getElementById("connection-status").onclick = () => {
-            if (isLocal || connected || !window.ACSCJoinPanels) { checkConnection(); return; }
-            window.ACSCJoinPanels();
+            if (connected) { checkConnection(); return; }
+            if (window.ACSCJoinPanels) window.ACSCJoinPanels(); else checkConnection();
         };
-        updateStatus(connected ? "connected" : checking ? "connecting" : "simulation");
-        const diagnostic = document.createElement("p");
-        diagnostic.id = "connection-diagnostics";
-        diagnostic.style.cssText = "font-size:11px;opacity:.75;overflow-wrap:anywhere";
-        document.querySelector("footer")?.append(diagnostic);
-        showDiagnostics();
-        if (isLocal) {
-            checkConnection();
-            setInterval(checkConnection, CHECK_INTERVAL);
-            window.addEventListener("online", checkConnection);
-            document.addEventListener("visibilitychange", () => {
-                if (!document.hidden) checkConnection();
-            });
-        }
+        updateStatus("simulation");
 
+        checkConnection();
+
+        setInterval(
+            checkConnection,
+            CHECK_INTERVAL
+        );
+
+        window.addEventListener(
+            "online",
+            checkConnection
+        );
+
+        document.addEventListener(
+            "visibilitychange",
+            () => {
+                if (!document.hidden) {
+                    checkConnection();
+                }
+            }
+        );
     }
 
     if (document.readyState === "loading") {
