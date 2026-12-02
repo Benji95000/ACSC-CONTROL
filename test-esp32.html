@@ -46,6 +46,11 @@
             margin-top: 12px;
         }
 
+        #transferButton {
+            background: #2563eb;
+            margin-top: 12px;
+        }
+
         button:disabled {
             opacity: 0.5;
         }
@@ -89,11 +94,20 @@
             Ouvrir l’interface locale
         </button>
 
+        <button id="transferButton" onclick="transferData()">
+            Tester le transfert des données
+        </button>
+
         <pre id="result">Aucune réponse</pre>
 
     </div>
 
     <script>
+
+        function transferData() {
+            const data = { club: "ACSC Basketball", seance: "Entraînement U15", duree: 45, couleur: "rouge" };
+            window.location.href = "http://192.168.4.1/test-reception.html#" + encodeURIComponent(JSON.stringify(data));
+        }
 
         async function testESP32() {
 
