@@ -8,6 +8,7 @@ const FILES_TO_CACHE = [
     "./version.js",
     "./app.js",
     "./connection.js",
+    "./synchronisation.js",
     "./logo.png",
     "./icon-192.png",
     "./icon-512.png",
