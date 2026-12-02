@@ -1,13 +1,14 @@
 
 /* ============================================
-   ACSC CONTROL - V0.14.1
+   ACSC CONTROL - V0.14.10
    Gestion automatique de la connexion ESP32
    ============================================ */
 
 (() => {
     "use strict";
 
-    const API_URL = "http://192.168.4.1/api/status";
+    const isLocal = location.origin === "http://192.168.4.1";
+    const API_URL = "/api/status";
     const CHECK_INTERVAL = 5000;
     const REQUEST_TIMEOUT = 3000;
 
@@ -15,6 +16,8 @@
     let panel;
     function mark(name){diag.push(name+' : '+Math.round(performance.now())+' ms'); if(diag.length>40)diag.splice(12,diag.length-40); if(panel)panel.textContent=diag.join('\n');}
     let checking = false;
+    let failures = 0;
+    let ready = false;
     let connected = false;
     let deviceInfo = null;
 
@@ -54,7 +57,7 @@
     // Vérification de la communication ESP32
     async function checkConnection() {
 
-        if (checking) return;
+        if (!isLocal || !ready || checking) return;
 
         checking = true;
         const started=performance.now(); mark("API début");
@@ -73,7 +76,7 @@
 
             const response = await fetch(API_URL, {
                 method: "GET",
-                mode: "cors",
+                mode: "same-origin",
                 cache: "no-store",
                 signal: controller.signal
             });
@@ -100,6 +103,7 @@
                 );
             }
 
+            failures = 0;
             connected = true;
             deviceInfo = data;
 
@@ -111,6 +115,8 @@
             mark("API échec après "+Math.round(performance.now()-started)+" ms ("+error.name+")");
             console.debug("ACSC CONTROL : diagnostic connexion", error);
 
+            failures++;
+            if (connected && failures < 2) { mark("Nouvelle vérification prévue"); return; }
             if (connected) {
                 console.log(
                     "ACSC CONTROL : connexion perdue"
@@ -168,11 +174,12 @@
         document.head.appendChild(style);
 
         document.getElementById("connection-status").onclick = () => {
-            if (connected) { checkConnection(); return; }
+            if (isLocal) { checkConnection(); return; }
             if (window.ACSCJoinPanels) window.ACSCJoinPanels(); else checkConnection();
         };
         updateStatus("simulation");
-
+        ready = true;
+        if (!isLocal) return;
         checkConnection();
 
         setInterval(
