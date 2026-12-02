@@ -1,8 +1,11 @@
-const CACHE_NAME = "acsc-control-v0.14";
+importScripts("./version.js");
+
+const CACHE_NAME = "acsc-control-v" + APP_VERSION;
 
 const FILES_TO_CACHE = [
     "./index.html",
     "./style.css",
+    "./version.js",
     "./app.js",
     "./connection.js",
     "./logo.png",

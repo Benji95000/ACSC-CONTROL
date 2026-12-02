@@ -1,6 +1,6 @@
 
 /* ============================================
-   ACSC CONTROL - V0.14
+   ACSC CONTROL - V0.14.1
    Gestion automatique de la connexion ESP32
    ============================================ */
 
@@ -27,22 +27,23 @@
         const states = {
             simulation: {
                 text: "Mode simulation",
-                color: "#999999"
+                color: "#ffb347"
             },
             connecting: {
-                text: "Connexion en cours…",
-                color: "#ffaa00"
+                text: "Recherche…",
+                color: "#60a5fa"
             },
             connected: {
-                text: "Panneaux connectés",
-                color: "#22dd66"
+                text: "Connecté",
+                color: "#4ade80"
             }
         };
 
         const status = states[state];
 
-        element.textContent = "● " + status.text;
+        element.textContent = status.text;
         element.style.color = status.color;
+        element.style.setProperty("--connection-color", status.color);
         element.dataset.state = state;
     }
 
@@ -100,6 +101,8 @@
 
         } catch (error) {
 
+            console.debug("ACSC CONTROL : diagnostic connexion", error);
+
             if (connected) {
                 console.log(
                     "ACSC CONTROL : connexion perdue"
@@ -130,6 +133,22 @@
 
     // Démarrage automatique
     function startConnectionManager() {
+
+        const style = document.createElement("style");
+        style.textContent = `
+            body .header #connection-status[data-state] {
+                font-size: 10px;
+                flex-shrink: 0;
+                background: transparent;
+                border: 1px solid var(--connection-color);
+            }
+            body .header #connection-status[data-state]::before {
+                background: var(--connection-color);
+                box-shadow: none;
+                flex-shrink: 0;
+            }
+        `;
+        document.head.appendChild(style);
 
         updateStatus("simulation");
 
