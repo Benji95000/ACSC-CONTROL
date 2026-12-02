@@ -1,9 +1,10 @@
-const CACHE_NAME = "acsc-control-v0.13.3";
+const CACHE_NAME = "acsc-control-v0.14";
 
 const FILES_TO_CACHE = [
     "./index.html",
     "./style.css",
     "./app.js",
+    "./connection.js",
     "./logo.png",
     "./icon-192.png",
     "./icon-512.png",
