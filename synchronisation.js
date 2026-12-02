@@ -16,6 +16,7 @@ function hash(s){let h=2166136261;for(let i=0;i<s.length;i++)h=Math.imul(h^s.cha
 function write(s){for(const k of keys){if(s[k]===null)localStorage.removeItem(k);else localStorage.setItem(k,s[k]);}}
 const favKey='acsc-training-fav', autoPrefix='#acsc-auto=', journal='acsc-auto-journal-v1', baseKey='acsc-auto-base-v1', receipt='acsc-auto-receipt-v1';
 let message='', resumeTraining=false, redirecting=false, resumeScreen=null;
+const sessionKey='acsc-auto-session-v146';
 const screenKey='acsc-auto-screen-v145';
 const favValue=()=>localStorage.getItem(favKey)||'[]';
 function jumpAuto(url,p){const raw=JSON.stringify(p);if(new TextEncoder().encode(raw).length>256000)throw Error('Favoris trop volumineux');location.replace(url+autoPrefix+encodeURIComponent(raw));}
@@ -23,14 +24,18 @@ function validFav(v){if(typeof v!=='string'||!Array.isArray(JSON.parse(v)))throw
 function retryAuto(){try{const p=JSON.parse(localStorage.getItem(journal)||'null');if(!p)throw Error('Aucune sauvegarde en attente');redirecting=true;jumpAuto(HOME,p);}catch(e){redirecting=false;alert('Sauvegarde principale non confirmée : '+e.message);}}
 window.ACSCAutoSave=function(before,after){if(!isLocal||before===after||redirecting)return;try{const id=localStorage.getItem(pending);if(!id)throw Error('Rejoindre les panneaux depuis ACSC CONTROL avant de synchroniser');const previous=JSON.parse(localStorage.getItem(journal)||'null');const base=previous?previous.base:localStorage.getItem(baseKey);if(base===null)throw Error('Nouvelle connexion nécessaire');const p={type:'save',id,tx:Date.now().toString(36)+Math.random().toString(36).slice(2),base,value:validFav(after)};localStorage.setItem(journal,JSON.stringify(p));localStorage.setItem(screenKey,JSON.stringify(window.ACSCTrainingScreen?.()||null));retryAuto();}catch(e){alert('Favori local uniquement : '+e.message);}};
 try{if(location.hash.startsWith(autoPrefix)){
- const raw=decodeURIComponent(location.hash.slice(autoPrefix.length));if(new TextEncoder().encode(raw).length>256000)throw Error('Transfert trop volumineux');const p=JSON.parse(raw);if(typeof p.id!=='string'||typeof p.tx!=='string'||p.id!==localStorage.getItem(pending))throw Error('Session non reconnue');
+ const raw=decodeURIComponent(location.hash.slice(autoPrefix.length));if(new TextEncoder().encode(raw).length>256000)throw Error('Transfert trop volumineux');const p=JSON.parse(raw);if(typeof p.id!=='string'||typeof p.tx!=='string'||!p.id||!p.tx)throw Error('Session non reconnue');
  if(!isLocal&&p.type==='save'){
   validFav(p.value);validFav(p.base);const old=favValue();const last=JSON.parse(localStorage.getItem(receipt)||'null');
   if(old!==p.base&&!(last&&last.tx===p.tx&&last.id===p.id&&old===p.value))throw Error('Conflit de favoris : sauvegarde automatique suspendue');
+  if(p.id!==localStorage.getItem(pending)&&p.id!==localStorage.getItem(sessionKey)){
+   if(!confirm('Reprendre la session des panneaux ? Les favoris de départ ont été vérifiés.'))throw Error('Reprise annulée : favoris locaux conservés');
+  }
+  localStorage.setItem(pending,p.id);localStorage.setItem(sessionKey,p.id);
   if(old!==p.value){localStorage.setItem('acsc-auto-fav-backup-v1',old);localStorage.setItem(favKey,p.value);}
   if(favValue()!==p.value)throw Error('Sauvegarde non vérifiée');localStorage.setItem(receipt,JSON.stringify({id:p.id,tx:p.tx}));redirecting=true;jumpAuto(LOCAL,{type:'ack',id:p.id,tx:p.tx});
  }else if(isLocal&&p.type==='ack'){
-  const j=JSON.parse(localStorage.getItem(journal)||'null');if(!j||j.id!==p.id||j.tx!==p.tx||favValue()!==j.value)throw Error('Confirmation non reconnue');localStorage.setItem(baseKey,j.value);localStorage.removeItem(journal);message='Favoris sauvegardés sur le téléphone.';resumeTraining=true;resumeScreen=JSON.parse(localStorage.getItem(screenKey)||'null');localStorage.removeItem(screenKey);history.replaceState(null,'',location.pathname+location.search);
+  const j=JSON.parse(localStorage.getItem(journal)||'null');if(p.id!==localStorage.getItem(pending)||!j||j.id!==p.id||j.tx!==p.tx||favValue()!==j.value)throw Error('Confirmation non reconnue');localStorage.setItem(baseKey,j.value);localStorage.removeItem(journal);message='Favoris sauvegardés sur le téléphone.';resumeTraining=true;resumeScreen=JSON.parse(localStorage.getItem(screenKey)||'null');localStorage.removeItem(screenKey);history.replaceState(null,'',location.pathname+location.search);
  }else throw Error('Message automatique invalide');
 }}catch(e){redirecting=false;message='Synchronisation automatique : '+e.message;}
 
@@ -42,17 +47,17 @@ try {
  const next=Object.fromEntries(keys.map(k=>[k,clean(k,incoming[k])]));
  const old=snapshot();
  if(!isLocal && localStorage.getItem(pending)!==p.id)throw Error('Retour non reconnu');
- if(isLocal&&localStorage.getItem(journal))throw Error('Sauvegarde locale en attente : utiliser le bouton de reprise avant un nouvel import');
+ if(isLocal&&localStorage.getItem(journal)){const j=JSON.parse(localStorage.getItem(journal));if(j.id===p.id){history.replaceState(null,'',location.pathname+location.search);retryAuto();throw Error('Reprise de la sauvegarde en cours');}throw Error('Sauvegarde locale en attente : utiliser le bouton de reprise avant un nouvel import');}
  if(confirm('Importer les données reçues ? Les données actuelles seront sauvegardées avant remplacement.')){
  localStorage.setItem(backup,JSON.stringify(old));
  if(next['acsc-settings-v012']!==null){const prior=JSON.parse(old['acsc-settings-v012']||'{}');next['acsc-settings-v012']=JSON.stringify({...JSON.parse(next['acsc-settings-v012']),...pick(prior,['ssid','password'])});}else if(old['acsc-settings-v012']!==null){next['acsc-settings-v012']=JSON.stringify(pick(JSON.parse(old['acsc-settings-v012']),['ssid','password']));}
- try{write(next);if(isLocal){localStorage.setItem(pending,p.id);localStorage.setItem(baseKey,favValue());localStorage.removeItem(journal);}else localStorage.removeItem(pending);}catch(e){write(old);throw e;}
+ try{write(next);if(isLocal){localStorage.setItem(pending,p.id);localStorage.setItem(sessionKey,p.id);localStorage.setItem(baseKey,favValue());localStorage.removeItem(journal);}else localStorage.removeItem(pending);}catch(e){write(old);throw e;}
  message='Données reçues et sauvegardées.';
  }else message='Import annulé.';
  history.replaceState(null,'',location.pathname+location.search);
  }
 }catch(e){message='Synchronisation : '+e.message;}
 window.ACSCJoinPanels=()=>{if(isLocal){window.ACSCConnection?.reconnect();return;}send();};
-function send(){try{const body=JSON.stringify(safe());const id=isLocal?localStorage.getItem(pending):Date.now().toString(36)+Math.random().toString(36).slice(2);if(!id)throw Error('Aucun transfert aller enregistré');const raw=JSON.stringify({v:1,to:isLocal?'home':'local',id,body,hash:hash(body)});if(new TextEncoder().encode(raw).length>256000)throw Error('Données trop volumineuses : transfert annulé');if(!isLocal){if(localStorage.getItem(pending)&&!confirm('Un transfert précédent est en attente. Le remplacer ?'))return;localStorage.setItem(pending,id);}location.href=(isLocal?HOME:LOCAL)+prefix+encodeURIComponent(raw);}catch(e){alert(e.message);}}
+function send(){try{const body=JSON.stringify(safe());const id=isLocal?localStorage.getItem(pending):(localStorage.getItem(pending)||localStorage.getItem(sessionKey)||Date.now().toString(36)+Math.random().toString(36).slice(2));if(!id)throw Error('Aucun transfert aller enregistré');const raw=JSON.stringify({v:1,to:isLocal?'home':'local',id,body,hash:hash(body)});if(new TextEncoder().encode(raw).length>256000)throw Error('Données trop volumineuses : transfert annulé');if(!isLocal){localStorage.setItem(pending,id);localStorage.setItem(sessionKey,id);}location.href=(isLocal?HOME:LOCAL)+prefix+encodeURIComponent(raw);}catch(e){alert(e.message);}}
 window.addEventListener('DOMContentLoaded',()=>{const box=document.createElement('section');box.style.cssText='max-width:1000px;margin:12px auto;padding:10px;text-align:center';const b=document.createElement('button');b.textContent=isLocal?'Renvoyer mes données vers ACSC CONTROL':'Ouvrir les panneaux (connexion locale)';b.style.cssText='padding:12px;border:1px solid #666;border-radius:10px;background:#252528;color:white';b.onclick=send;if(isLocal)box.append(b);const s=document.createElement('p');s.textContent=message||(localStorage.getItem(pending)?'Transfert en attente de retour.':'');box.append(s);const restore=document.createElement('button');restore.textContent='Restaurer la sauvegarde précédente';restore.style.cssText=b.style.cssText;restore.hidden=!localStorage.getItem(backup);restore.onclick=()=>{if(confirm('Restaurer les données précédentes ?')){try{write(JSON.parse(localStorage.getItem(backup)));location.reload();}catch(e){alert(e.message);}}};box.append(restore);if(isLocal&&localStorage.getItem(journal)){const retry=document.createElement('button');retry.textContent='Réessayer la sauvegarde des favoris';retry.style.cssText=b.style.cssText;retry.onclick=retryAuto;box.append(retry);s.textContent=message||'Favoris : sauvegarde principale non confirmée.';}document.querySelector('footer').before(box);if(resumeTraining){if(window.ACSCRestoreTraining)window.ACSCRestoreTraining(resumeScreen||{});window.ACSCConnection?.reconnect();}});
 })();
