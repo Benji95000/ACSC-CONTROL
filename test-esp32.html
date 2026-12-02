@@ -41,6 +41,11 @@
             cursor: pointer;
         }
 
+        #localButton {
+            background: #15803d;
+            margin-top: 12px;
+        }
+
         button:disabled {
             opacity: 0.5;
         }
@@ -78,6 +83,10 @@
 
         <button id="testButton" onclick="testESP32()">
             Tester la communication
+        </button>
+
+        <button id="localButton" onclick="window.location.href = 'http://192.168.4.1/'">
+            Ouvrir l’interface locale
         </button>
 
         <pre id="result">Aucune réponse</pre>
