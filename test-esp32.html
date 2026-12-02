@@ -1,0 +1,163 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>ACSC CONTROL - Test ESP32</title>
+
+    <style>
+        body {
+            background: #101012;
+            color: white;
+            font-family: Arial, sans-serif;
+            text-align: center;
+            padding: 20px;
+        }
+
+        h1 {
+            color: #ff3030;
+        }
+
+        .card {
+            max-width: 500px;
+            margin: 20px auto;
+            padding: 20px;
+            background: #202024;
+            border-radius: 15px;
+        }
+
+        button {
+            width: 100%;
+            padding: 18px;
+            background: #d71920;
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 18px;
+            cursor: pointer;
+        }
+
+        button:disabled {
+            opacity: 0.5;
+        }
+
+        #status {
+            font-size: 20px;
+            font-weight: bold;
+            margin: 20px 0;
+        }
+
+        pre {
+            text-align: left;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+            background: #101012;
+            padding: 15px;
+            border-radius: 8px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h1>ACSC CONTROL</h1>
+    <h2>Test de communication ESP32</h2>
+
+    <div class="card">
+
+        <p>Adresse du panneau :</p>
+        <p>192.168.4.1</p>
+
+        <div id="status">
+            En attente du test
+        </div>
+
+        <button id="testButton" onclick="testESP32()">
+            Tester la communication
+        </button>
+
+        <pre id="result">Aucune réponse</pre>
+
+    </div>
+
+    <script>
+
+        async function testESP32() {
+
+            const status = document.getElementById("status");
+            const result = document.getElementById("result");
+            const button = document.getElementById("testButton");
+
+            button.disabled = true;
+
+            status.textContent = "Connexion en cours...";
+            status.style.color = "#ffaa00";
+
+            result.textContent = "Envoi de la requête...";
+
+            const controller = new AbortController();
+
+            const timeout = setTimeout(() => {
+                controller.abort();
+            }, 10000);
+
+            try {
+
+                const response = await fetch(
+                    "http://192.168.4.1/api/status",
+                    {
+                        method: "GET",
+                        mode: "cors",
+                        cache: "no-store",
+                        signal: controller.signal
+                    }
+                );
+
+                if (!response.ok) {
+                    throw new Error(
+                        "Erreur HTTP : " + response.status
+                    );
+                }
+
+                const data = await response.json();
+
+                if (data.connected !== true) {
+                    throw new Error("Réponse ESP32 inattendue");
+                }
+
+                status.textContent = "ESP32 connecté !";
+                status.style.color = "#22dd66";
+
+                result.textContent = JSON.stringify(
+                    data,
+                    null,
+                    2
+                );
+
+            } catch (error) {
+
+                status.textContent = "Connexion impossible";
+                status.style.color = "#ff3030";
+
+                result.textContent =
+                    "Erreur : " + error.message +
+                    "\n\nVérifier le Wi-Fi ACSC-24 " +
+                    "et les autorisations du navigateur.";
+
+            } finally {
+
+                clearTimeout(timeout);
+                button.disabled = false;
+
+            }
+        }
+
+    </script>
+
+</body>
+
+</html>
