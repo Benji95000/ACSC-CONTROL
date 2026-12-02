@@ -46,13 +46,13 @@ try{if(location.hash.startsWith(autoPrefix)){
 try {
  if(location.hash.startsWith(prefix)){
  const raw=decodeURIComponent(location.hash.slice(prefix.length).split('&diag=')[0]);if(new TextEncoder().encode(raw).length>256000)throw Error('Transfert trop volumineux');
- const p=JSON.parse(raw);if(p.v!==1||p.to!==(isLocal?'local':'home')||hash(p.body)!==p.hash)throw Error('Intégrité incorrecte');
+ const p=JSON.parse(raw);if(typeof p.id!=='string'||!p.id||p.v!==1||p.to!==(isLocal?'local':'home')||hash(p.body)!==p.hash)throw Error('Intégrité incorrecte');
  const incoming=JSON.parse(p.body);if(!keys.every(k=>Object.hasOwn(incoming,k)))throw Error('Transfert incomplet');
  const next=Object.fromEntries(keys.map(k=>[k,clean(k,incoming[k])]));
  if(next[favKey]!==null)next[favKey]=JSON.stringify(normalize(next[favKey]));const old=snapshot();
  if(!isLocal && localStorage.getItem(pending)!==p.id)throw Error('Retour non reconnu');
  if(isLocal&&localStorage.getItem(journal)){const j=JSON.parse(localStorage.getItem(journal));if(j.type!=='delta'){if(!confirm('Une ancienne sauvegarde non confirmée existe. La conserver en secours et importer les favoris du téléphone ?'))throw Error('Import annulé : ancienne sauvegarde conservée');localStorage.setItem('acsc-auto-legacy-recovery-v147',JSON.stringify({journal:j,favorites:favValue()}));localStorage.removeItem(journal);}else if(j.id===p.id){history.replaceState(null,'',location.pathname+location.search);retryAuto();throw Error('Reprise de la sauvegarde en cours');}else throw Error('Sauvegarde locale en attente : utiliser le bouton de reprise avant un nouvel import');}
- mark('Avant confirmation import'); if(confirm('Importer les données reçues ? Les données actuelles seront sauvegardées avant remplacement.')){mark('Après confirmation import');
+ mark('Avant import'); if(isLocal||confirm('Importer les données reçues ? Les données actuelles seront sauvegardées avant remplacement.')){mark(isLocal?'Import local automatique':'Après confirmation import');
  localStorage.setItem(backup,JSON.stringify(old));
  if(next['acsc-settings-v012']!==null){const prior=JSON.parse(old['acsc-settings-v012']||'{}');next['acsc-settings-v012']=JSON.stringify({...JSON.parse(next['acsc-settings-v012']),...pick(prior,['ssid','password'])});}else if(old['acsc-settings-v012']!==null){next['acsc-settings-v012']=JSON.stringify(pick(JSON.parse(old['acsc-settings-v012']),['ssid','password']));}
  try{write(next);if(isLocal){localStorage.setItem(pending,p.id);localStorage.setItem(sessionKey,p.id);localStorage.setItem(baseKey,favValue());localStorage.removeItem(journal);}else localStorage.removeItem(pending);}catch(e){write(old);throw e;}
