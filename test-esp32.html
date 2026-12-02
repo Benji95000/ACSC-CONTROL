@@ -97,7 +97,7 @@
             Tester le transfert des données
         </button>
 
-        <p id="offlineStatus">Préparation du retour hors ligne…</p>
+        <p><label for="volume">Volume du test</label><br><select id="volume"><option value="0">Petit test initial</option><option value="1">1 Kio (remplissage seul)</option><option value="10">10 Kio (remplissage seul)</option><option value="50">50 Kio (bibliothèque)</option><option value="100">100 Kio</option><option value="250">250 Kio</option><option value="500">500 Kio</option></select></p><p>Test de charge v2</p><p id="offlineStatus">Préparation du retour hors ligne…</p>
         <pre id="returned" hidden></pre>
         <pre id="result">Aucune réponse</pre>
 
@@ -105,14 +105,34 @@
 
     <script>
 
-        function readReturn() {
+        
+function checksum(d) {
+    const copy = {...d}; delete copy.checksum;
+    const bytes = new TextEncoder().encode(JSON.stringify(copy));
+    let h = 2166136261;
+    for (const x of bytes) h = Math.imul(h ^ x, 16777619) >>> 0;
+    return h.toString(16).padStart(8, "0");
+}
+function valid(d) {
+    return d && typeof d.club === "string" && typeof d.seance === "string" && Number.isFinite(d.duree) && d.duree > 0 && typeof d.couleur === "string" && (!d.charge || (d.checksum === checksum(d) && Array.isArray(d.seances) && (d.charge < 50 || (d.seances.length === 100 && d.seances.every(s => s.exercices.length === 5) && d.favoris.length === 50))));
+}
+function stats(d) {
+    return "JSON : " + new TextEncoder().encode(JSON.stringify(d)).length + " octets\nFragment encodé : " + encodeURIComponent(JSON.stringify(d)).length + " caractères\nEmpreinte : " + d.checksum;
+}
+
+function readReturn() {
             if (!location.hash) return;
             const out = document.getElementById("returned");
             out.hidden = false;
             try {
                 const d = JSON.parse(decodeURIComponent(location.hash.slice(1)));
-                if (!d || d.retour !== true || typeof d.club !== "string" || typeof d.seance !== "string" || !Number.isFinite(d.duree) || d.duree <= 0 || typeof d.couleur !== "string") throw new Error("Données invalides");
+                if (!valid(d) || d.retour !== true) throw new Error("Données invalides");
                 out.textContent = "✓ Données de retour reçues\nClub : " + d.club + "\nSéance : " + d.seance + "\nDurée : " + d.duree + " minutes\nCouleur : " + d.couleur;
+                if (d.charge) {
+                    const expected = sessionStorage.getItem("acsc-test-expected");
+                    if (expected !== d.checksum) throw new Error("Empreinte de retour différente ou session absente");
+                    out.textContent += "\nIntégrité aller-retour vérifiée\n" + stats(d);
+                }
                 out.style.color = "#22dd66";
             } catch (e) {
                 out.textContent = "Retour invalide : " + e.message;
@@ -129,7 +149,7 @@
                 const reg = await navigator.serviceWorker.register("./test-worker.js", {scope: "./test-esp32.html", updateViaCache: "none"});
                 for (let i = 0; i < 100; i++) {
                     if (reg.active && reg.active.state === "activated") {
-                        const cache = await caches.open("acsc-test-retour-v1");
+                        const cache = await caches.open("acsc-test-retour-v2");
                         if (await cache.match(new URL("./test-esp32.html", location.href).href)) {
                             label.textContent = "✓ Retour hors ligne prêt";
                             label.style.color = "#22dd66";
@@ -149,6 +169,22 @@
 
         function transferData() {
             const data = { club: "ACSC Basketball", seance: "Entraînement U15", duree: 45, couleur: "rouge" };
+            const n = Number(document.getElementById("volume").value);
+            if (n) {
+                data.charge = n;
+                data.seances = n < 50 ? [] : Array.from({length:100}, (_,i) => ({nom:"Séance " + (i+1), exercices:Array.from({length:5}, (_,j)=>({nom:"Exercice " + (j+1), duree:60+j*15}))}));
+                data.favoris = n < 50 ? [] : Array.from({length:50}, (_,i)=>i);
+                data.parametres = {theme:"rouge", luminosite:80};
+                data.logo = n >= 50 ? "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=" : "";
+                data.remplissage = "";
+                data.checksum = "00000000";
+                const missing = Math.max(0, n*1024 - new TextEncoder().encode(JSON.stringify(data)).length);
+                data.remplissage = "Ab9-".repeat(Math.ceil(missing/4)).slice(0,missing);
+                data.checksum = checksum(data);
+                const expected = {...data, seance:"Entraînement U17", duree:60, couleur:"bleu", retour:true};
+                expected.checksum = checksum(expected);
+                sessionStorage.setItem("acsc-test-expected", expected.checksum);
+            }
             window.location.href = "http://192.168.4.1/test-reception.html#" + encodeURIComponent(JSON.stringify(data));
         }
 

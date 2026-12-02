@@ -1,4 +1,4 @@
-const CACHE = "acsc-test-retour-v1";
+const CACHE = "acsc-test-retour-v2";
 const PAGE = new URL("./test-esp32.html", self.location.href).href;
 self.addEventListener("install", event => {
     event.waitUntil((async () => {
