@@ -1,6 +1,6 @@
 
 /* ============================================
-   ACSC CONTROL - V0.14.11
+   ACSC CONTROL - V0.14.13
    Gestion automatique de la connexion ESP32
    ============================================ */
 
@@ -12,10 +12,6 @@
     const CHECK_INTERVAL = 5000;
     const REQUEST_TIMEOUT = 3000;
 
-    const diag=window.ACSCDiag||[];
-    let panel;
-    function mark(name){diag.push(name+' : '+Math.round(performance.now())+' ms'); if(diag.length>40)diag.splice(12,diag.length-40); if(panel)panel.textContent=diag.join('\n');}
-    window.ACSCMark = mark;
     let checking = false;
     let failures = 0;
     let ready = false;
@@ -61,7 +57,6 @@
         if (!isLocal || !ready || checking) return;
 
         checking = true;
-        const started=performance.now(); mark("API début");
 
         if (!connected) {
             updateStatus("connecting");
@@ -87,7 +82,6 @@
             }
 
             const data = await response.json();
-            mark("API réponse en "+Math.round(performance.now()-started)+" ms");
 
             if (
                 data.connected !== true ||
@@ -109,15 +103,12 @@
             deviceInfo = data;
 
             updateStatus("connected");
-            mark("Bouton vert");
 
         } catch (error) {
 
-            mark("API échec après "+Math.round(performance.now()-started)+" ms ("+error.name+")");
-            console.debug("ACSC CONTROL : diagnostic connexion", error);
 
             failures++;
-            if (connected && failures < 2) { mark("Nouvelle vérification prévue"); return; }
+            if (connected && failures < 2) { return; }
             if (connected) {
                 console.log(
                     "ACSC CONTROL : connexion perdue"
@@ -149,7 +140,6 @@
     // Démarrage automatique
     function startConnectionManager() {
 
-        panel=document.createElement('pre'); panel.style.cssText='white-space:pre-wrap;text-align:left;font-size:12px;padding:12px'; document.querySelector('footer').before(panel); mark('Gestion connexion prête');
         const style = document.createElement("style");
         style.textContent = `
             body .header { flex-wrap: wrap; }

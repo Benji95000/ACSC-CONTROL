@@ -1,6 +1,5 @@
 // ACSC CONTROL V0.12 — simulation locale
 'use strict';
-window.ACSCMark?.('Début exécution app.js');
 const $=id=>document.getElementById(id), now=()=>performance.now(), pad=n=>String(n).padStart(2,'0');
 const config={appName:'ACSC CONTROL',clubName:'ACSC Basketball',logo:'logo.png',primaryColor:'#e52535'};
 const modes={shotclock:'24 secondes',clock:'Horloge',tournament:'Tournoi',timer:'Minuteur',stopwatch:'Chronomètre',training:'Entraînement',show:'Spectacle',settings:'Paramètres'};
@@ -1555,4 +1554,3 @@ const p12OpenPage=openPage;openPage=function(p){p12OpenPage(p);v121Controls();v1
 window.ACSCTrainingScreen=()=>current==='training'?{type:$('tr-favorite')?trType:null,index:trFavoriteIndex}:null;
 window.ACSCRestoreTraining=screen=>{if(!screen)return;openPage('training');if(Object.hasOwn(trNames,screen.type)){const i=Number.isInteger(screen.index)&&trFav[screen.index]?.type===screen.type?screen.index:null;trConfig(screen.type,i===null?undefined:trFav[i].config,i);}};
 
-window.ACSCMark?.("Fin exécution app.js");
