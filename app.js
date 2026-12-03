@@ -13,7 +13,7 @@ function display(text,colors='#ff3030',brightness=100,border=false,bb=100,bc='#f
 let digits=[...text].map((c,j)=>`<g transform="translate(${5+j*74},6)">${polygons.map((p,i)=>`<polygon points="${p}" fill="#191919"/>${(masks[c]||0)&1<<i?`<polygon points="${p}" fill="${Array.isArray(colors)?colors[j]:colors}" opacity="${brightness/100}"/>`:''}`).join('')}</g>`).join('');return `<svg viewBox="0 0 160 160" style="width:100%;max-width:300px;display:block;margin:auto" role="img" aria-label="${esc(text)}"><rect x="2" y="2" width="156" height="156" rx="5" fill="#202022" stroke="#454545"/><rect x="17" y="17" width="126" height="126" rx="2" fill="#030303"/>${leds}<g transform="translate(20,30) scale(.82)">${digits}</g></svg>`;}
 const home=$('home-page'),sim=document.querySelector('.simulator'),page=document.createElement('main');page.hidden=true;home.after(page);let current='home';
 function openPage(p){current=p;home.hidden=true;page.hidden=false;sim.hidden=true;page.innerHTML=`<button class="back-button" id="back">← Retour à l'accueil</button><h2>${modes[p]}</h2><div id="content"></div>`;$('back').onclick=goHome;if(p==='shotclock')buildShot();else if(p==='clock')buildClock();else if(p==='tournament')buildTournament();else if(p==='timer')buildTimer();else if(p==='stopwatch')buildStopwatch();else if(p==='training')trMenu();else if(p==='show')buildShow();else if(p==='settings')buildSettings();else $('content').textContent='Mode en cours de développement';window.scrollTo(0,0);}
-function goHome(){if(current==='settings')trSilence();if(current==='show'){if(showRun&&!confirm('Arrêter le spectacle ?'))return;showStop();}if(current==='training'&&!trLeave())return;if(current==='stopwatch'){if(sw.state==='running'&&!confirm('Arrêter le chronomètre et revenir à l’accueil ?'))return;swReset();}if(current==='timer'){if(mtBusy()&&!confirm('Arrêter le minuteur et revenir à l’accueil ?'))return;mtReset();}if(current==='tournament'&&tour){if(!confirm('Arrêter le tournoi et revenir à l’accueil ?'))return;endTournament();}if(current==='shotclock'){if(shot.running&&!confirm('Arrêter le chronomètre et revenir à l’accueil ?'))return;stopShot();if(shot.alarm)shot.ms=24000;cancelEnd();cancelTest();stopHorn();}if(current==='clock')stopAlarm(false);current='home';page.hidden=true;home.hidden=false;sim.hidden=true;renderShot(true);window.scrollTo(0,0);}
+function goHome(){if(current==='settings')trSilence();if(current==='show'){if(showRun&&!confirm('Arrêter le spectacle ?'))return;showStop();}if(current==='training'&&!trLeave())return;if(current==='stopwatch'){if(sw.state==='running'&&!confirm('Arrêter le chronomètre et revenir à l’accueil ?'))return;swReset();}if(current==='timer'){if(mtBusy()&&!confirm('Arrêter le minuteur et revenir à l’accueil ?'))return;mtReset();}if(current==='tournament'&&tour){if(!confirm('Arrêter le tournoi et revenir à l’accueil ?'))return;endTournament();}if(current==='shotclock'&&ACSCTransport.available){if(shot.running&&!confirm('Revenir à l’accueil ? Le chronomètre ESP32 continuera.'))return;}else if(current==='shotclock'){if(shot.running&&!confirm('Arrêter le chronomètre et revenir à l’accueil ?'))return;stopShot();if(shot.alarm)shot.ms=24000;cancelEnd();cancelTest();stopHorn();}if(current==='clock')stopAlarm(false);current='home';page.hidden=true;home.hidden=false;sim.hidden=true;renderShot(true);window.scrollTo(0,0);}
 document.querySelectorAll('.menu-button').forEach(b=>b.onclick=()=>openPage(b.dataset.page));
 let audio=null,osc=[],gain=null,filter=null,hornTimer=null,hornPlaying=false;
 function prepareAudio(){try{const A=window.AudioContext||window.webkitAudioContext;if(!A)return;audio=audio||new A();if(audio.state==='suspended')audio.resume().catch(()=>{});}catch(e){}}
@@ -22,7 +22,7 @@ function stopHorn(){clearTimeout(hornTimer);hornTimer=null;osc.forEach(o=>{try{o
 function playHorn(ms=1000){stopHorn();prepareAudio();hornPlaying=true;hornButton();if(audio){try{let t=audio.currentTime;gain=audio.createGain();gain.gain.value=.12;filter=audio.createBiquadFilter();filter.type='lowpass';filter.frequency.value=650;gain.connect(filter);filter.connect(audio.destination);[110,150].forEach(f=>{let o=audio.createOscillator();o.type='square';o.frequency.value=f;o.connect(gain);o.start();o.stop(t+ms/1000);osc.push(o);});}catch(e){}}hornTimer=setTimeout(stopHorn,ms);}
 const shot={hornDuration:1,ms:24000,running:false,deadline:0,blank:false,color:'#ff3030',autoHorn:true,autoStart:false,alarm:false,bb:100,test:false};let endTimer=null,testTimer=null,revision=0,shotKey='';
 try{const v=Number(localStorage.getItem('acsc-shot-horn-v06'));if(v>=0.1&&v<=5)shot.hornDuration=v;}catch(e){}
-const remaining=()=>shot.running?Math.max(0,shot.deadline-now()):shot.ms;
+const remaining=()=>ACSCTransport.available?shot.ms:shot.running?Math.max(0,shot.deadline-now()):shot.ms;
 function cancelEnd(){revision++;clearTimeout(endTimer);endTimer=null;shot.alarm=false;}
 function cancelTest(){clearTimeout(testTimer);testTimer=null;shot.test=false;}
 function stopShot(){shot.ms=remaining();shot.running=false;renderShot(true);}
@@ -62,7 +62,7 @@ function startAlarm(a){if(current!=='clock'||activeAlarm)return;activeAlarm={ala
 function stopAlarm(snooze){if(!activeAlarm)return;let a=activeAlarm.alarm;if(snooze)snoozes.push({alarm:a,at:now()+a.snooze*60000});activeAlarm=null;stopHorn();if($('alarm-banner'))$('alarm-banner').hidden=true;restartClock();}
 function updateAlarms(){if(current!=='clock'){snoozes=snoozes.filter(s=>s.at>now());return;}let d=dateNow(),time=pad(d.getHours())+':'+pad(d.getMinutes()),day=d.getFullYear()+'-'+d.getMonth()+'-'+d.getDate(),minute=day+' '+time;if(minute!==lastMinute){lastMinute=minute;for(let a of alarms){let key=a.id+' '+minute;if(a.enabled&&a.time===time&&(!a.days.length||a.days.includes(d.getDay()))&&!fired.has(key)){fired.add(key);if(!activeAlarm){startAlarm(a);if(!a.days.length){a.enabled=false;saveAlarms();}}}}if(fired.size>1000)fired.clear();}let due=snoozes.find(s=>s.at<=now());if(due&&!activeAlarm){snoozes=snoozes.filter(s=>s!==due);startAlarm(due.alarm);}if(!activeAlarm)return;let a=activeAlarm.alarm,elapsed=now()-activeAlarm.start;if(elapsed>=a.duration*1000){stopAlarm(false);return;}if(a.horn){const cycle=(a.hornDuration+(a.hornGap??0.5))*1000;let slot=a.pattern==='repeat'?Math.floor(elapsed/cycle):a.pattern==='double'&&elapsed>=cycle?1:0;if(slot!==activeAlarm.lastSignal){activeAlarm.lastSignal=slot;playHorn(Math.min(a.hornDuration*1000,a.duration*1000-elapsed));}}}
 // Initialisation
- document.title=config.appName;$('app-name').textContent=config.appName;$('club-name').textContent=config.clubName;$('club-logo').src=config.logo;document.documentElement.style.setProperty('--primary',config.primaryColor);document.getElementById('app-version').textContent='Version '+APP_VERSION+' — Développement';ACSCSimulation.schedule(()=>{if(shot.running){if(remaining()<=0)finishShot();else renderShot();}},20);ACSCSimulation.schedule(()=>{updateAlarms();renderClock();},40);
+ document.title=config.appName;$('app-name').textContent=config.appName;$('club-name').textContent=config.clubName;$('club-logo').src=config.logo;document.documentElement.style.setProperty('--primary',config.primaryColor);document.getElementById('app-version').textContent='Version '+APP_VERSION+' — Développement';ACSCSimulation.schedule(()=>{if(!ACSCTransport.available&&shot.running){if(remaining()<=0)finishShot();else renderShot();}},20);ACSCSimulation.schedule(()=>{updateAlarms();renderClock();},40);
 
 // V0.7 — Tournoi
 const td={sound:true,mode:'count',count:15,match:10,mu:'60',pause:90,pu:'1',scheduled:false,start:'14:00',end:'17:00',adjust:false,chain:'auto',green:'#22ee55',red:'#ff3030',orange:'#ff9900',blue:'#308aff',brightness:100,effect:'fixed',lastEffect:'fixed',speed:5,intensity:70,split:false,side:'1',final:30,text:'ACSC',showText:true,showTime:true,showAnim:true,showCount:true,countSlot:5,animSlot:5,scroll:400,bb:100,startHorn:true,startLength:.3,startCount:2,endHorn:true,endLength:1,endCount:1,warnHorn:false,warnLength:.2,warnCount:1,finishHorn:true,finishLength:1,finishCount:3,gap:.5};
@@ -1567,3 +1567,37 @@ window.ACSCRestoreTraining=screen=>{if(!screen)return;openPage('training');if(Ob
 
 
 ACSCController.registerSimulation({START:()=>{if(!shot.running)toggleShot();},PAUSE:()=>{if(shot.running)stopShot();},RESET:resetShot,ADJUST:adjustShot});
+
+// V0.17 : la page locale ne revient jamais à la simulation du 24/14.
+let remoteBusy=false, remoteReady=false, remoteError='', remotePoll=null;
+function remoteUI(){
+ if(current!=='shotclock'||!ACSCTransport.available)return;
+ const note=page.querySelector('.simulation-note');
+ note.textContent=remoteError|| (remoteReady?'Chronomètre ESP32 — sorties physiques non branchées':'Synchronisation ESP32…');
+ for(const id of ['start','r24','r14','minus','plus','blank','horn','auto-start','shot-horn-duration'])$(id).disabled=remoteBusy||!remoteReady;
+ $('test').disabled=true;
+ if(!remoteReady){$('shot-display').textContent='--';$('shot-status').textContent='État ESP32 indisponible';}
+}
+async function remoteCommand(cmd,value=''){
+ if(remoteBusy)return;
+ remoteBusy=true;remoteUI();
+ try{
+  const a=await ACSCTransport.execute(cmd,value),v=a.state;
+  if(!v||!Number.isFinite(v.ms)||v.ms<0||v.ms>99000||typeof v.running!=='boolean'||typeof v.blank!=='boolean'||typeof v.alarm!=='boolean')throw Error('État invalide');
+  shot.ms=v.ms;shot.running=v.running;shot.deadline=now()+v.ms;shot.blank=v.blank;shot.alarm=v.alarm;
+  remoteReady=true;remoteError='';if(current==='shotclock')renderShot(true);
+ }catch(e){remoteReady=false;remoteError='Connexion perdue ou commande non confirmée — vérification en cours';}
+ finally{remoteBusy=false;remoteUI();}
+}
+const remoteBuildBase=buildShot;
+buildShot=function(){remoteBuildBase();if(!ACSCTransport.available)return;
+ remoteReady=false;remoteError='';
+ for(const [id,cmd,val] of [['r24','RESET',24],['r14','RESET',14],['minus','ADJUST',-1],['plus','ADJUST',1],['horn','HORN','']])$(id).onclick=()=>remoteCommand(cmd,val);
+ $('start').onclick=()=>remoteCommand(shot.running?'PAUSE':'START');
+ $('blank').onclick=()=>remoteCommand('BLANK',shot.blank?'0':'1');
+ $('auto-start').onchange=e=>remoteCommand('AUTO_START',e.target.checked?'1':'0');
+ $('shot-horn-duration').onchange=e=>remoteCommand('HORN_DURATION',Math.round(+e.target.value*1000));
+ $('test').onclick=null;$('auto-horn').disabled=true;
+ remoteUI();remoteCommand('GET_STATE');
+};
+if(ACSCTransport.available){setInterval(()=>{if(current==='shotclock'&&!remoteBusy)remoteCommand('GET_STATE');},500);}
