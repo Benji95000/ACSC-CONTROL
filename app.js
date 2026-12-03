@@ -1568,36 +1568,56 @@ window.ACSCRestoreTraining=screen=>{if(!screen)return;openPage('training');if(Ob
 
 ACSCController.registerSimulation({START:()=>{if(!shot.running)toggleShot();},PAUSE:()=>{if(shot.running)stopShot();},RESET:resetShot,ADJUST:adjustShot});
 
-// V0.17 : la page locale ne revient jamais à la simulation du 24/14.
-let remoteBusy=false, remoteReady=false, remoteError='', remotePoll=null;
+// V0.17.1 : lectures passives, commandes prioritaires et son local.
+let remoteBusy=false, remoteReady=false, remoteError='', remotePending=null, remoteTask=null;
 function remoteUI(){
  if(current!=='shotclock'||!ACSCTransport.available)return;
  const note=page.querySelector('.simulation-note');
- note.textContent=remoteError|| (remoteReady?'Chronomètre ESP32 — sorties physiques non branchées':'Synchronisation ESP32…');
- for(const id of ['start','r24','r14','minus','plus','blank','horn','auto-start','shot-horn-duration'])$(id).disabled=remoteBusy||!remoteReady;
+ const message=remoteError||(remoteReady?'Chronomètre ESP32 — sorties physiques non branchées':'Synchronisation ESP32…');
+ if(note.textContent!==message)note.textContent=message;
+ for(const id of ['start','r24','r14','minus','plus','blank','horn','auto-start','shot-horn-duration','auto-horn']){
+  const e=$(id),disabled=remoteBusy||!remoteReady;if(e.disabled!==disabled)e.disabled=disabled;
+ }
  $('test').disabled=true;
  if(!remoteReady){$('shot-display').textContent='--';$('shot-status').textContent='État ESP32 indisponible';}
 }
 async function remoteCommand(cmd,value=''){
- if(remoteBusy)return;
- remoteBusy=true;remoteUI();
+ const passive=cmd==='GET_STATE';
+ if(remoteTask){
+  if(!passive&&remoteReady&&!remoteBusy){remotePending=[cmd,value];remoteBusy=true;remoteUI();}
+  return;
+ }
+ if(!passive){remoteBusy=true;remoteUI();}
+ remoteTask=(async()=>{
  try{
   const a=await ACSCTransport.execute(cmd,value),v=a.state;
   if(!v||!Number.isFinite(v.ms)||v.ms<0||v.ms>99000||typeof v.running!=='boolean'||typeof v.blank!=='boolean'||typeof v.alarm!=='boolean')throw Error('État invalide');
+  const newAlarm=remoteReady&&!shot.alarm&&v.alarm;
   shot.ms=v.ms;shot.running=v.running;shot.deadline=now()+v.ms;shot.blank=v.blank;shot.alarm=v.alarm;
-  remoteReady=true;remoteError='';if(current==='shotclock')renderShot(true);
- }catch(e){remoteReady=false;remoteError='Connexion perdue ou commande non confirmée — vérification en cours';}
- finally{remoteBusy=false;remoteUI();}
+  const wasReady=remoteReady;remoteReady=true;remoteError='';
+  if(current==='shotclock'){
+   renderShot(!wasReady);
+   if(newAlarm&&shot.autoHorn&&!document.hidden)playHorn(shot.hornDuration*1000);
+  }
+ }catch(e){remoteReady=false;remoteError='Connexion perdue ou commande non confirmée — vérification en cours';remotePending=null;}
+ })();
+ try{await remoteTask;}finally{
+  remoteTask=null;remoteBusy=false;
+  const pending=remotePending;remotePending=null;
+  if(pending&&remoteReady&&current==='shotclock')remoteCommand(...pending);
+  else remoteUI();
+ }
 }
 const remoteBuildBase=buildShot;
 buildShot=function(){remoteBuildBase();if(!ACSCTransport.available)return;
- remoteReady=false;remoteError='';
- for(const [id,cmd,val] of [['r24','RESET',24],['r14','RESET',14],['minus','ADJUST',-1],['plus','ADJUST',1],['horn','HORN','']])$(id).onclick=()=>remoteCommand(cmd,val);
- $('start').onclick=()=>remoteCommand(shot.running?'PAUSE':'START');
+ remoteReady=false;remoteError='';remotePending=null;
+ for(const [id,cmd,val] of [['r24','RESET',24],['r14','RESET',14],['minus','ADJUST',-1],['plus','ADJUST',1]])$(id).onclick=()=>{prepareAudio();if(cmd==='RESET')stopHorn();remoteCommand(cmd,val);};
+ $('horn').onclick=()=>{if(hornPlaying){stopHorn();return;}playHorn(shot.hornDuration*1000);remoteCommand('HORN');};
+ $('start').onclick=()=>{prepareAudio();remoteCommand(shot.running?'PAUSE':'START');};
  $('blank').onclick=()=>remoteCommand('BLANK',shot.blank?'0':'1');
  $('auto-start').onchange=e=>remoteCommand('AUTO_START',e.target.checked?'1':'0');
  $('shot-horn-duration').onchange=e=>remoteCommand('HORN_DURATION',Math.round(+e.target.value*1000));
- $('test').onclick=null;$('auto-horn').disabled=true;
+ $('test').onclick=null;
  remoteUI();remoteCommand('GET_STATE');
 };
-if(ACSCTransport.available){setInterval(()=>{if(current==='shotclock'&&!remoteBusy)remoteCommand('GET_STATE');},500);}
+if(ACSCTransport.available){setInterval(()=>{if(current==='shotclock'&&!remoteTask)remoteCommand('GET_STATE');},500);}
