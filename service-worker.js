@@ -8,6 +8,8 @@ const FILES_TO_CACHE = [
     "./version.js",
     "./app.js",
     "./controller.js",
+    "./simulation.js",
+    "./transport.js",
     "./connection.js",
     "./synchronisation.js",
     "./logo.png",

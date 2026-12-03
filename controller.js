@@ -1,16 +1,14 @@
-// Gestionnaire central : moteur local uniquement à ce stade.
 'use strict';
-const ACSCController = (() => {
-    let simulation = null;
-    return Object.freeze({
-        registerSimulation(handlers) {
-            simulation = Object.freeze({...handlers});
-        },
-        dispatch(command, value) {
-            if (!simulation || !Object.hasOwn(simulation, command)) {
-                throw new Error('Commande non disponible : ' + command);
-            }
-            return simulation[command](value);
-        }
-    });
-})();
+const ACSCController = Object.freeze({
+    registerSimulation(handlers) {
+        for (const [command, handler] of Object.entries(handlers)) ACSCSimulation.register('shotclock', command, handler);
+    },
+    dispatch(command, value, mode = 'shotclock', receiver) {
+        // Le statut Wi-Fi ne signifie pas que le firmware sait piloter les panneaux.
+        return ACSCSimulation.execute(mode, command, value, receiver);
+    },
+    bind(element, mode, command, handler) {
+        ACSCSimulation.register(mode, command, handler);
+        element.onclick = function(event) { return ACSCController.dispatch(command, event, mode, this); };
+    }
+});
