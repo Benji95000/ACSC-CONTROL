@@ -38,7 +38,7 @@ const color=(id,label,v)=>`<label class="color-setting">${label}<input type="col
 const select=(id,label,opts,v)=>`<label class="field-label" for="${id}">${label}</label><select class="field-input" id="${id}">${opts.map(([k,t])=>`<option value="${k}" ${k===v?'selected':''}>${t}</option>`).join('')}</select>`;
 const details=(title,body,id='')=>`<details class="settings-group" ${id?'id="'+id+'"':''}><summary>${title}</summary><div class="settings-content">${body}</div></details>`;
 function buildShot(){$('content').innerHTML=`<div class="control-card"><div id="shot-status" class="timer-status"></div><div id="shot-display" class="control-display"></div>${btn('start','DÉMARRER','start-button')}<div class="control-grid">${btn('r24','<span class="reset-number">24</span><span class="reset-label">RESET</span>','reset-button')}${btn('r14','<span class="reset-number">14</span><span class="reset-label">RESET</span>','reset-button')}${btn('minus','− 1 seconde')}${btn('plus','+ 1 seconde')}${btn('blank','Masquer')}${btn('horn','🔊 Klaxon')}</div><div class="control-options">${check('auto-horn','Klaxon automatique à zéro',shot.autoHorn)}${check('auto-start','Démarrage automatique après RESET',shot.autoStart)}${slider('shot-horn-duration','Durée du klaxon',shot.hornDuration,0.1,5,0.1,' s')}<p>Couleur des chiffres</p><div class="color-list">${['#ff3030','#22ee55','#308aff','#ffffff','#ff9900','#b85cff'].map(c=>`<button class="color-button ${c===shot.color?'selected':''}" data-color="${c}" style="background:${c}" aria-label="${c}"></button>`).join('')}</div>${slider('shot-bb','Luminosité du contour',shot.bb,0,100,5,' %')}${btn('test','Tester le contour lumineux','test-button')}</div><p class="simulation-note">Mode simulation — Deux panneaux synchronisés.</p></div>`;$('start').onclick=()=>ACSCController.dispatch(shot.running?'PAUSE':'START');$('r24').onclick=()=>ACSCController.dispatch('RESET',24);$('r14').onclick=()=>ACSCController.dispatch('RESET',14);$('minus').onclick=()=>ACSCController.dispatch('ADJUST',-1);$('plus').onclick=()=>ACSCController.dispatch('ADJUST',1);ACSCController.bind($('blank'), current, 'blank', ()=>{shot.blank=!shot.blank;renderShot(true);});ACSCController.bind($('horn'), current, 'horn', ()=>hornPlaying?stopHorn():playHorn(shot.hornDuration*1000));$('shot-horn-duration').oninput=e=>{shot.hornDuration=+e.target.value;$('shot-horn-duration-value').textContent=shot.hornDuration+' s';try{localStorage.setItem('acsc-shot-horn-v06',String(shot.hornDuration));}catch(e){}};$('auto-horn').onchange=e=>shot.autoHorn=e.target.checked;$('auto-start').onchange=e=>shot.autoStart=e.target.checked;$('shot-bb').oninput=e=>{shot.bb=+e.target.value;$('shot-bb-value').textContent=shot.bb+' %';renderShot(true);};ACSCController.bind($('test'), current, 'test', testBorder);page.querySelectorAll('.color-button').forEach(b=>b.onclick=()=>{shot.color=b.dataset.color;page.querySelectorAll('.color-button').forEach(x=>x.classList.toggle('selected',x===b));renderShot(true);});renderShot(true);hornButton();}
-function renderShot(force=false){if(['clock','tournament','timer','stopwatch','settings'].includes(current))return;let s=Math.ceil(remaining()/1000),key=JSON.stringify([s,shot.running,shot.blank,shot.color,shot.alarm,shot.test,shot.bb]);if(!force&&key===shotKey)return;shotKey=key;let html=display(shot.blank?'  ':pad(s),shot.color,100,shot.alarm||shot.test,shot.bb);if(v121Combined()&&!shot.blank)html=v121Time(s,shot.color,100,shot.alarm||shot.test,shot.bb);['panel-1','panel-2'].forEach((id,i)=>$(id).innerHTML=p12Panel(html,i));const first=$('panel-1').parentElement,second=$('panel-2').parentElement;second.hidden=p12Same()&&!v121Combined();first.querySelector('p').textContent=p12Same()?p12.names.join(' / '):p12.names[0];second.querySelector('p').textContent=p12.names[1];first.parentElement.classList.toggle('shared',p12Same()&&!v121Combined());if(current!=='shotclock')return;$('shot-display').innerHTML=p12Pair(html)+(shot.blank?`<div class="operator-time">${s} s</div><div class="operator-note">Panneaux masqués — Temps opérateur</div>`:'');$('start').textContent=shot.running?'Ⅱ ARRÊTER':'▶ DÉMARRER';$('start').classList.toggle('running',shot.running);$('shot-status').textContent=shot.alarm?'FIN DE POSSESSION':shot.running?'Chronomètre en cours':shot.test?'Test du contour lumineux':s===0?'Temps écoulé':'Chronomètre arrêté';$('shot-status').classList.toggle('alarm',shot.alarm);$('blank').textContent=shot.blank?'Afficher':'Masquer';$('test').disabled=shot.running||shot.alarm;$('test').textContent=shot.test?'Arrêter le test':'Tester le contour lumineux';}
+function renderShot(force=false){if(current==='shotclock'&&ACSCTransport.available&&typeof remoteReady!=='undefined'&&!remoteReady){remoteUI();return;}if(['clock','tournament','timer','stopwatch','settings'].includes(current))return;let s=Math.ceil(remaining()/1000),key=JSON.stringify([s,shot.running,shot.blank,shot.color,shot.alarm,shot.test,shot.bb]);if(!force&&key===shotKey)return;shotKey=key;let html=display(shot.blank?'  ':pad(s),shot.color,100,shot.alarm||shot.test,shot.bb);if(v121Combined()&&!shot.blank)html=v121Time(s,shot.color,100,shot.alarm||shot.test,shot.bb);['panel-1','panel-2'].forEach((id,i)=>$(id).innerHTML=p12Panel(html,i));const first=$('panel-1').parentElement,second=$('panel-2').parentElement;second.hidden=p12Same()&&!v121Combined();first.querySelector('p').textContent=p12Same()?p12.names.join(' / '):p12.names[0];second.querySelector('p').textContent=p12.names[1];first.parentElement.classList.toggle('shared',p12Same()&&!v121Combined());if(current!=='shotclock')return;$('shot-display').innerHTML=p12Pair(html)+(shot.blank?`<div class="operator-time">${s} s</div><div class="operator-note">Panneaux masqués — Temps opérateur</div>`:'');$('start').textContent=shot.running?'Ⅱ ARRÊTER':'▶ DÉMARRER';$('start').classList.toggle('running',shot.running);$('shot-status').textContent=shot.alarm?'FIN DE POSSESSION':shot.running?'Chronomètre en cours':shot.test?'Test du contour lumineux':s===0?'Temps écoulé':'Chronomètre arrêté';$('shot-status').classList.toggle('alarm',shot.alarm);$('blank').textContent=shot.blank?'Afficher':'Masquer';$('test').disabled=shot.running||shot.alarm;$('test').textContent=shot.test?'Arrêter le test':'Tester le contour lumineux';}
 // Horloge
 const clock={mode:'scroll',seconds:false,colorMode:'uniform',color:'#22ee55',hours:'#22ee55',minutes:'#22ee55',secColor:'#ff3030',separator:'#ffffff',brightness:100,speed:400,pause:1000,alternate:2000,border:false,bc:'#22ee55',bb:100,animation:'fixed',ref:Date.now(),mono:now(),manual:false};
 const dateNow=()=>new Date(clock.ref+now()-clock.mono);let frames=[],frame=0,next=0,clockKey='',lastTime='';
@@ -1571,6 +1571,7 @@ ACSCController.registerSimulation({START:()=>{if(!shot.running)toggleShot();},PA
 // V0.17.1 : lectures passives, commandes prioritaires et son local.
 let remoteBoot=null, remoteRevision=-1, remoteAlarmEvent=null, remoteUncertain=null, remoteNext=0, remoteNotice='';
 let remoteBusy=false, remoteReady=false, remoteError='', remotePending=null, remoteTask=null;
+let remoteFailures=0, remoteEpoch=0;
 function remoteUI(){
  if(current!=='shotclock'||!ACSCTransport.available)return;
  const note=page.querySelector('.simulation-note');
@@ -1592,10 +1593,11 @@ async function remoteCommand(cmd,value=''){
  if(!passive){remoteBusy=true;remoteUI();}
  remoteTask=(async()=>{
  try{
-  const id=ACSCNewId(), expectedBoot=remoteBoot;
+  const id=ACSCNewId(), expectedBoot=remoteBoot, epoch=remoteEpoch;
   let a;
   try{a=await ACSCTransport.execute(cmd,value,expectedBoot,id);}catch(e){if(!passive&&!e.refused)remoteUncertain={id,boot:expectedBoot};if(e.refused)remoteNotice='Commande refusée : '+e.message;throw e;}
   if(passive&&remoteUncertain){const u=remoteUncertain;if(a.boot===u.boot){a=await ACSCTransport.execute('GET_RECEIPT',u.id);remoteNotice=a.boot===u.boot&&a.receiptFound?'Dernière commande confirmée':'Dernière commande non confirmée — vérifier avant de recommencer';}else remoteNotice='ESP32 redémarré — ancienne commande non confirmable';remoteUncertain=null;}
+  if(epoch!==remoteEpoch) return;
   const v=a.state;
   if(!v||!Number.isFinite(v.ms)||v.ms<0||v.ms>99000||typeof v.running!=='boolean'||typeof v.blank!=='boolean'||typeof v.alarm!=='boolean')throw Error('État invalide');
   if(a.boot===remoteBoot && a.revision<remoteRevision)throw Error("État ancien");
@@ -1603,12 +1605,12 @@ async function remoteCommand(cmd,value=''){
   remoteAlarmEvent=a.alarmEvent;
   remoteBoot=a.boot;remoteRevision=a.revision;
   shot.ms=v.ms;shot.running=v.running;shot.deadline=now()+v.ms;shot.blank=v.blank;shot.alarm=v.alarm;
-  const wasReady=remoteReady;remoteReady=true;remoteError='';remoteNext=0;if(!passive)remoteNotice='';
+  const wasReady=remoteReady;if(remoteBoot!==expectedBoot)remotePending=null;remoteFailures=0;remoteReady=true;remoteError='';remoteNext=0;if(!passive)remoteNotice='';
   if(current==='shotclock'){
    renderShot(!wasReady);
    if(newAlarm&&shot.autoHorn&&!document.hidden)playHorn(shot.hornDuration*1000);
   }
- }catch(e){remoteReady=false;remoteNext=Date.now()+1000;remoteError='Connexion perdue ou commande non confirmée — vérification en cours';remotePending=null;}
+ }catch(e){remoteReady=false;remoteFailures++;remoteNext=Date.now()+(remoteFailures===1?150:1000);remoteError=remoteFailures===1?'Connexion instable — vérification en cours':'Connexion indisponible — reconnexion en cours';remotePending=null;}
  })();
  try{await remoteTask;}finally{
   remoteTask=null;remoteBusy=false;
@@ -1619,9 +1621,9 @@ async function remoteCommand(cmd,value=''){
 }
 const remoteBuildBase=buildShot;
 buildShot=function(){remoteBuildBase();if(!ACSCTransport.available)return;
- remoteReady=false;remoteError='';remoteNotice='';remotePending=null;
+ remoteReady=false;remoteFailures=0;remoteError='';remoteNotice='';remotePending=null;
  for(const [id,cmd,val] of [['r24','RESET',24],['r14','RESET',14],['minus','ADJUST',-1],['plus','ADJUST',1]])$(id).onclick=()=>{prepareAudio();if(cmd==='RESET')stopHorn();remoteCommand(cmd,val);};
- $('horn').onclick=()=>{if(hornPlaying){stopHorn();return;}playHorn(shot.hornDuration*1000);remoteCommand('HORN');};
+ $('horn').onclick=()=>{if(!remoteReady||remoteBusy)return;if(hornPlaying){stopHorn();return;}playHorn(shot.hornDuration*1000);remoteCommand('HORN');};
  $('start').onclick=()=>{prepareAudio();remoteCommand(shot.running?'PAUSE':'START');};
  $('blank').onclick=()=>remoteCommand('BLANK',shot.blank?'0':'1');
  $('auto-start').onchange=e=>remoteCommand('AUTO_START',e.target.checked?'1':'0');
@@ -1632,7 +1634,39 @@ buildShot=function(){remoteBuildBase();if(!ACSCTransport.available)return;
 if(ACSCTransport.available){
  const refresh=()=>{if(current==='shotclock'&&!remoteTask&&!document.hidden)remoteCommand('GET_STATE');};
  setInterval(()=>{if(Date.now()>=remoteNext)refresh();},500);
- window.addEventListener('offline',()=>{remoteReady=false;remotePending=null;remoteError='Connexion perdue';remoteUI();});
+ window.addEventListener('offline',()=>{remoteEpoch++;remoteReady=false;remoteFailures=2;remotePending=null;remoteError='Connexion perdue';remoteUI();});
  window.addEventListener('online',refresh);
- document.addEventListener('visibilitychange',()=>{if(document.hidden){remoteReady=false;remotePending=null;}else{remoteUI();refresh();}});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){remoteEpoch++;remoteReady=false;remotePending=null;}else{remoteUI();refresh();}});
 }
+
+// V0.19.1 : navigation persistante, sans relancer une activité simulée.
+const navKey191='acsc-last-screen-v191';
+function saveScreen191(){
+ try{
+  const v={page:current};
+  if(current==='timer')v.id=mtSelected;
+  if(current==='training'&&($('tr-favorite')||tr)){v.type=trType;v.id=trFav[trFavoriteIndex]?.id||null;}
+  localStorage.setItem(navKey191,JSON.stringify(v));
+ }catch(e){}
+}
+const navOpen191=openPage;openPage=function(p){navOpen191(p);saveScreen191();if(p==='shotclock'&&ACSCTransport.available)remoteUI();};
+const navHome191=goHome;goHome=function(){navHome191();saveScreen191();};
+const navTraining191=trConfig;trConfig=function(...args){navTraining191(...args);saveScreen191();};
+const navMenu191=trMenu;trMenu=function(){navMenu191();saveScreen191();};
+const navTimer191=buildTimer;buildTimer=function(){navTimer191();saveScreen191();};
+window.addEventListener('pagehide',saveScreen191);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)saveScreen191();});
+document.addEventListener('click',()=>queueMicrotask(saveScreen191));
+document.addEventListener('DOMContentLoaded',()=>{
+ if(current!=='home')return; // priorité à la restauration après synchronisation des favoris
+ try{
+  const v=JSON.parse(localStorage.getItem(navKey191)||'null');
+  if(!v||!Object.hasOwn(modes,v.page))return;
+  if(v.page==='timer')mtSelected=mtFav.some(f=>f.id===v.id)?v.id:null;
+  openPage(v.page);
+  if(v.page==='training'&&Object.hasOwn(trNames,v.type)){
+   const i=v.id?trFav.findIndex(f=>f.id===v.id&&f.type===v.type):-1;
+   trConfig(v.type,i<0?undefined:trFav[i].config,i<0?null:i);
+  }
+ }catch(e){console.warn('Restauration écran impossible',e);}
+});
