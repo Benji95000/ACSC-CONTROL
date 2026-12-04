@@ -1569,6 +1569,7 @@ window.ACSCRestoreTraining=screen=>{if(!screen)return;openPage('training');if(Ob
 ACSCController.registerSimulation({START:()=>{if(!shot.running)toggleShot();},PAUSE:()=>{if(shot.running)stopShot();},RESET:resetShot,ADJUST:adjustShot});
 
 // V0.17.1 : lectures passives, commandes prioritaires et son local.
+let remoteBoot=null, remoteRevision=-1;
 let remoteBusy=false, remoteReady=false, remoteError='', remotePending=null, remoteTask=null;
 function remoteUI(){
  if(current!=='shotclock'||!ACSCTransport.available)return;
@@ -1592,7 +1593,9 @@ async function remoteCommand(cmd,value=''){
  try{
   const a=await ACSCTransport.execute(cmd,value),v=a.state;
   if(!v||!Number.isFinite(v.ms)||v.ms<0||v.ms>99000||typeof v.running!=='boolean'||typeof v.blank!=='boolean'||typeof v.alarm!=='boolean')throw Error('État invalide');
-  const newAlarm=remoteReady&&!shot.alarm&&v.alarm;
+  if(a.boot===remoteBoot && a.revision<remoteRevision)throw Error("État ancien");
+  const newAlarm=remoteReady&&a.boot===remoteBoot&&!shot.alarm&&v.alarm;
+  remoteBoot=a.boot;remoteRevision=a.revision;
   shot.ms=v.ms;shot.running=v.running;shot.deadline=now()+v.ms;shot.blank=v.blank;shot.alarm=v.alarm;
   const wasReady=remoteReady;remoteReady=true;remoteError='';
   if(current==='shotclock'){
