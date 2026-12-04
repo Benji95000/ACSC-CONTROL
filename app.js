@@ -1569,12 +1569,12 @@ window.ACSCRestoreTraining=screen=>{if(!screen)return;openPage('training');if(Ob
 ACSCController.registerSimulation({START:()=>{if(!shot.running)toggleShot();},PAUSE:()=>{if(shot.running)stopShot();},RESET:resetShot,ADJUST:adjustShot});
 
 // V0.17.1 : lectures passives, commandes prioritaires et son local.
-let remoteBoot=null, remoteRevision=-1;
+let remoteBoot=null, remoteRevision=-1, remoteAlarmEvent=null, remoteUncertain=null, remoteNext=0, remoteNotice='';
 let remoteBusy=false, remoteReady=false, remoteError='', remotePending=null, remoteTask=null;
 function remoteUI(){
  if(current!=='shotclock'||!ACSCTransport.available)return;
  const note=page.querySelector('.simulation-note');
- const message=remoteError||(remoteReady?'Chronomètre ESP32 — sorties physiques non branchées':'Synchronisation ESP32…');
+ const message=remoteError||remoteNotice||(remoteReady?'Chronomètre ESP32 — sorties physiques non branchées':'Synchronisation ESP32…');
  if(note.textContent!==message)note.textContent=message;
  for(const id of ['start','r24','r14','minus','plus','blank','horn','auto-start','shot-horn-duration','auto-horn']){
   const e=$(id),disabled=remoteBusy||!remoteReady;if(e.disabled!==disabled)e.disabled=disabled;
@@ -1584,6 +1584,7 @@ function remoteUI(){
 }
 async function remoteCommand(cmd,value=''){
  const passive=cmd==='GET_STATE';
+ if(!passive&&!remoteReady)return;
  if(remoteTask){
   if(!passive&&remoteReady&&!remoteBusy){remotePending=[cmd,value];remoteBusy=true;remoteUI();}
   return;
@@ -1591,18 +1592,23 @@ async function remoteCommand(cmd,value=''){
  if(!passive){remoteBusy=true;remoteUI();}
  remoteTask=(async()=>{
  try{
-  const a=await ACSCTransport.execute(cmd,value),v=a.state;
+  const id=ACSCNewId(), expectedBoot=remoteBoot;
+  let a;
+  try{a=await ACSCTransport.execute(cmd,value,expectedBoot,id);}catch(e){if(!passive&&!e.refused)remoteUncertain={id,boot:expectedBoot};if(e.refused)remoteNotice='Commande refusée : '+e.message;throw e;}
+  if(passive&&remoteUncertain){const u=remoteUncertain;if(a.boot===u.boot){a=await ACSCTransport.execute('GET_RECEIPT',u.id);remoteNotice=a.boot===u.boot&&a.receiptFound?'Dernière commande confirmée':'Dernière commande non confirmée — vérifier avant de recommencer';}else remoteNotice='ESP32 redémarré — ancienne commande non confirmable';remoteUncertain=null;}
+  const v=a.state;
   if(!v||!Number.isFinite(v.ms)||v.ms<0||v.ms>99000||typeof v.running!=='boolean'||typeof v.blank!=='boolean'||typeof v.alarm!=='boolean')throw Error('État invalide');
   if(a.boot===remoteBoot && a.revision<remoteRevision)throw Error("État ancien");
-  const newAlarm=remoteReady&&a.boot===remoteBoot&&!shot.alarm&&v.alarm;
+  const newAlarm=remoteReady&&a.boot===remoteBoot&&remoteAlarmEvent!==null&&a.alarmEvent>remoteAlarmEvent&&v.alarm&&!document.hidden;
+  remoteAlarmEvent=a.alarmEvent;
   remoteBoot=a.boot;remoteRevision=a.revision;
   shot.ms=v.ms;shot.running=v.running;shot.deadline=now()+v.ms;shot.blank=v.blank;shot.alarm=v.alarm;
-  const wasReady=remoteReady;remoteReady=true;remoteError='';
+  const wasReady=remoteReady;remoteReady=true;remoteError='';remoteNext=0;if(!passive)remoteNotice='';
   if(current==='shotclock'){
    renderShot(!wasReady);
    if(newAlarm&&shot.autoHorn&&!document.hidden)playHorn(shot.hornDuration*1000);
   }
- }catch(e){remoteReady=false;remoteError='Connexion perdue ou commande non confirmée — vérification en cours';remotePending=null;}
+ }catch(e){remoteReady=false;remoteNext=Date.now()+1000;remoteError='Connexion perdue ou commande non confirmée — vérification en cours';remotePending=null;}
  })();
  try{await remoteTask;}finally{
   remoteTask=null;remoteBusy=false;
@@ -1613,7 +1619,7 @@ async function remoteCommand(cmd,value=''){
 }
 const remoteBuildBase=buildShot;
 buildShot=function(){remoteBuildBase();if(!ACSCTransport.available)return;
- remoteReady=false;remoteError='';remotePending=null;
+ remoteReady=false;remoteError='';remoteNotice='';remotePending=null;
  for(const [id,cmd,val] of [['r24','RESET',24],['r14','RESET',14],['minus','ADJUST',-1],['plus','ADJUST',1]])$(id).onclick=()=>{prepareAudio();if(cmd==='RESET')stopHorn();remoteCommand(cmd,val);};
  $('horn').onclick=()=>{if(hornPlaying){stopHorn();return;}playHorn(shot.hornDuration*1000);remoteCommand('HORN');};
  $('start').onclick=()=>{prepareAudio();remoteCommand(shot.running?'PAUSE':'START');};
@@ -1623,4 +1629,10 @@ buildShot=function(){remoteBuildBase();if(!ACSCTransport.available)return;
  $('test').onclick=null;
  remoteUI();remoteCommand('GET_STATE');
 };
-if(ACSCTransport.available){setInterval(()=>{if(current==='shotclock'&&!remoteTask)remoteCommand('GET_STATE');},500);}
+if(ACSCTransport.available){
+ const refresh=()=>{if(current==='shotclock'&&!remoteTask&&!document.hidden)remoteCommand('GET_STATE');};
+ setInterval(()=>{if(Date.now()>=remoteNext)refresh();},500);
+ window.addEventListener('offline',()=>{remoteReady=false;remotePending=null;remoteError='Connexion perdue';remoteUI();});
+ window.addEventListener('online',refresh);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){remoteReady=false;remotePending=null;}else{remoteUI();refresh();}});
+}
