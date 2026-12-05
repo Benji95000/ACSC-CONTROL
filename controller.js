@@ -5,7 +5,11 @@ const ACSCController = Object.freeze({
     },
     dispatch(command, value, mode = 'shotclock', receiver) {
         // Le statut Wi-Fi ne signifie pas que le firmware sait piloter les panneaux.
-        return ACSCSimulation.execute(mode, command, value, receiver);
+        const result = ACSCSimulation.execute(mode, command, value, receiver);
+        // V0.20 mirrors approved activity commands to the ESP32 authority.
+        // The local handler remains the presentation/simulation layer.
+        window.ACSCActivityV20?.afterDispatch(mode, command, value, receiver);
+        return result;
     },
     bind(element, mode, command, handler) {
         ACSCSimulation.register(mode, command, handler);

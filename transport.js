@@ -14,5 +14,16 @@ const ACSCTransport=Object.freeze({
    if(a.id!==id||a.command!==command||a.protocol!==2||typeof a.boot!=='string'||!Number.isSafeInteger(a.revision)||a.mode!=='shotclock'||a.applied!==true)throw Error('Confirmation invalide');
    return a;
   }finally{clearTimeout(t);}
+ },
+ async executeActivity(command,value='',boot='',id=ACSCNewId()){
+  if(!this.available)throw Error('Connexion locale requise');
+  const c=new AbortController(),t=setTimeout(()=>c.abort(),2200);
+  try{
+   const r=await fetch('/api/activity',{method:'POST',headers:{'X-ACSC-Protocol':'2'},body:new URLSearchParams({id,client:ACSCClientId,command,value:String(value),boot:boot||''}),cache:'no-store',signal:c.signal});
+   const a=await r.json();
+   if(!r.ok||!a.ok){const e=Error(a.error||'Commande d’activité refusée');e.refused=true;throw e;}
+   if(a.id!==id||a.command!==command||a.protocol!==2||typeof a.boot!=='string'||!Number.isSafeInteger(a.revision)||a.applied!==true||!a.state||typeof a.state.activity!=='string')throw Error('Confirmation d’activité invalide');
+   return a;
+  }finally{clearTimeout(t);}
  }
 });
