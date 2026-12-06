@@ -46,7 +46,7 @@ function syncClock(){if(ACSCTransport.available){return clockRemote('CLOCK_SYNC'
 function restartClock(){frames=[];frame=0;next=0;clockKey='';lastTime='';renderClock(true);}
 function cc(type){return clock.colorMode==='uniform'?clock.color:clock[type];}
 const animations=[['fixed','Fixe'],['pulse','Respiration'],['chase','Rotation']];
-function buildClock(){let d=dateNow();$('content').innerHTML=`<div class="control-card"><p class="timer-status">Heure actuelle</p><div id="clock-time" class="clock-time"></div><div id="clock-date" class="clock-date"></div><div id="sync-status" class="sync-status"></div><div class="clock-panels"><div class="clock-panel"><div id="cp1"></div><p>Panneau 1</p></div><div class="clock-panel"><div id="cp2"></div><p>Panneau 2</p></div></div><div id="alarm-banner" class="alarm-banner" hidden></div>${btn('sync','↻ Synchroniser l’heure','full-button')}${details('🔔 Réveil et alarmes <span id="alarm-count"></span>',`<div id="alarm-list"></div>${btn('add-alarm','+ Ajouter une alarme','full-button')}<div id="alarm-editor" hidden></div><p class="simulation-note">Alarmes uniquement dans le mode Horloge. Laisse la page ouverte pour la simulation.</p>`,'alarm-section')}${details('⚙ Réglages d’affichage',select('mode','Type d’affichage',[['scroll','Défilant'],['alternate','Alterné'],['split','Heures / minutes séparées']],clock.mode)+check('seconds','Afficher les secondes',clock.seconds)+'<p id="split-note" class="simulation-note" hidden>Secondes non affichées en mode séparé.</p>'+select('colorMode','Style de couleurs',[['uniform','Couleur uniforme'],['custom','Couleurs différenciées']],clock.colorMode)+`<div id="uniform">${color('color','Couleur de l’heure',clock.color)}</div><div id="custom">${color('hours','Heures',clock.hours)}${color('minutes','Minutes',clock.minutes)}${color('secColor','Secondes',clock.secColor)}${color('separator','Séparateurs',clock.separator)}</div>`+slider('brightness','Luminosité des chiffres',clock.brightness,5,100,5,' %')+`<div id="scroll-options">${slider('speed','Vitesse de défilement',clock.speed,200,1000,50,' ms')}${slider('pause','Pause entre défilements',clock.pause,0,5000,500,' ms')}</div><div id="alternate-options">${slider('alternate','Durée de chaque affichage',clock.alternate,1000,5000,500,' ms')}</div>`)}${details('✨ Contour lumineux',check('border','Activer le contour lumineux',clock.border)+`<div id="border-options">${color('bc','Couleur du contour',clock.bc)}${select('animation','Animation',animations,clock.animation)}${slider('bb','Luminosité du contour',clock.bb,0,100,5,' %')}</div>`)}${details('🕒 Réglage manuel de l’heure',`<label class="field-label">Nouvelle heure</label><input id="manual" class="field-input" type="time" step="1" value="${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}">${btn('apply-time','Appliquer cette heure','full-button')}<p class="simulation-note">Ne modifie pas l’heure de ton appareil.</p>`)}<p class="simulation-note">Mode simulation — Aucun matériel connecté.</p></div>`;
+function buildClock(){let d=dateNow();$('content').innerHTML=`<div class="control-card"><p class="timer-status">Heure actuelle</p><div id="clock-time" class="clock-time"></div><div id="clock-date" class="clock-date"></div><div id="sync-status" class="sync-status"></div><div class="clock-panels"><div class="clock-panel"><div id="cp1"></div><p>Panneau 1</p></div><div class="clock-panel"><div id="cp2"></div><p>Panneau 2</p></div></div><div id="alarm-banner" class="alarm-banner" hidden></div>${btn('sync','↻ Synchroniser l’heure','full-button')}${details('🔔 Réveil et alarmes <span id="alarm-count"></span>',`<div id="alarm-list"></div>${btn('add-alarm','+ Ajouter une alarme','full-button')}<div id="alarm-editor" hidden></div><p class="simulation-note">Alarmes autonomes sur ESP32 après synchronisation. Son simulé lorsque la page est ouverte.</p>`,'alarm-section')}${details('⚙ Réglages d’affichage',select('mode','Type d’affichage',[['scroll','Défilant'],['alternate','Alterné'],['split','Heures / minutes séparées']],clock.mode)+check('seconds','Afficher les secondes',clock.seconds)+'<p id="split-note" class="simulation-note" hidden>Secondes non affichées en mode séparé.</p>'+select('colorMode','Style de couleurs',[['uniform','Couleur uniforme'],['custom','Couleurs différenciées']],clock.colorMode)+`<div id="uniform">${color('color','Couleur de l’heure',clock.color)}</div><div id="custom">${color('hours','Heures',clock.hours)}${color('minutes','Minutes',clock.minutes)}${color('secColor','Secondes',clock.secColor)}${color('separator','Séparateurs',clock.separator)}</div>`+slider('brightness','Luminosité des chiffres',clock.brightness,5,100,5,' %')+`<div id="scroll-options">${slider('speed','Vitesse de défilement',clock.speed,200,1000,50,' ms')}${slider('pause','Pause entre défilements',clock.pause,0,5000,500,' ms')}</div><div id="alternate-options">${slider('alternate','Durée de chaque affichage',clock.alternate,1000,5000,500,' ms')}</div>`)}${details('✨ Contour lumineux',check('border','Activer le contour lumineux',clock.border)+`<div id="border-options">${color('bc','Couleur du contour',clock.bc)}${select('animation','Animation',animations,clock.animation)}${slider('bb','Luminosité du contour',clock.bb,0,100,5,' %')}</div>`)}${details('🕒 Réglage manuel de l’heure',`<label class="field-label">Nouvelle heure</label><input id="manual" class="field-input" type="time" step="1" value="${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}">${btn('apply-time','Appliquer cette heure','full-button')}<p class="simulation-note">Ne modifie pas l’heure de ton appareil.</p>`)}<p class="simulation-note">Mode simulation — Aucun matériel connecté.</p></div>`;
 ACSCController.bind($('sync'), current, 'sync', ()=>{prepareAudio();syncClock();});ACSCController.bind($('apply-time'), current, 'apply-time', ()=>{let v=$('manual').value;if(!v)return;let a=v.split(':').map(Number),d=dateNow();d.setHours(a[0],a[1],a[2]||0,0);if(ACSCTransport.available){clockRemote('CLOCK_MANUAL',d.getTime());return;}clock.ref=d.getTime();clock.mono=now();clock.manual=true;restartClock();});for(let k of ['mode','seconds','colorMode','color','hours','minutes','secColor','separator','brightness','speed','pause','alternate','border','bc','bb','animation']){$(k).oninput=e=>{let el=e.target;clock[k]=el.type==='checkbox'?el.checked:el.type==='range'?+el.value:el.value;if($(k+'-value'))$(k+'-value').textContent=el.value+(['brightness','bb'].includes(k)?' %':' ms');clockOptions();restartClock();};} $('add-alarm').onclick=()=>editAlarm();renderAlarmList();clockOptions();if(ACSCTransport.available){restartClock();clockRemote('CLOCK_GET');}else if(!clock.manual)syncClock();else restartClock();}
 function clockOptions(){$('uniform').hidden=clock.colorMode!=='uniform';$('custom').hidden=clock.colorMode!=='custom';$('scroll-options').hidden=clock.mode!=='scroll';$('alternate-options').hidden=clock.mode!=='alternate';$('border-options').hidden=!clock.border;$('seconds').disabled=clock.mode==='split';$('split-note').hidden=clock.mode!=='split';}
 function makeFrames(parts){let a=[];parts.forEach(([s,c])=>[...s].forEach(ch=>a.push([ch,c])));return a.slice(0,-1).map((x,i)=>({text:x[0]+a[i+1][0],colors:[x[1],a[i+1][1]]}));}
@@ -55,12 +55,12 @@ function renderClock(force=false){if(current!=='clock'||!$('cp1'))return;if(ACSC
 // Alarmes : stockage local, répétitions et priorité au sport
 let alarms=[];try{const a=JSON.parse(localStorage.getItem('acsc-alarms-v06')||'[]');if(Array.isArray(a))alarms=a.filter(x=>x&&typeof x.id==='string'&&typeof x.time==='string'&&Array.isArray(x.days)&&typeof x.message==='string'&&compatible(x.message));}catch(e){}
 let activeAlarm=null,snoozes=[],fired=new Set(),lastMinute='';const days=['Dim','Lun','Mar','Mer','Jeu','Ven','Sam'];
-function saveAlarms(){try{localStorage.setItem('acsc-alarms-v06',JSON.stringify(alarms));}catch(e){alert('Impossible de sauvegarder les alarmes dans ce navigateur.');}renderAlarmList();}
+function saveAlarms(){if(ACSCTransport.available)alarmDirty=true;try{localStorage.setItem('acsc-alarms-v06',JSON.stringify(alarms));}catch(e){alert('Impossible de sauvegarder les alarmes dans ce navigateur.');}renderAlarmList();}
 function renderAlarmList(){if(current!=='clock'||!$('alarm-list'))return;$('alarm-count').textContent='('+alarms.filter(a=>a.enabled).length+' active(s))';$('alarm-list').innerHTML=alarms.length?alarms.map((a,i)=>`<div class="alarm-row"><div><strong>${esc(a.time)}</strong><small>${esc(a.message||'Alarme')} · ${a.days.length===7?'Tous les jours':a.days.length?a.days.map(d=>days[d]).join(', '):'Une fois'}</small></div><input type="checkbox" aria-label="Activer alarme" data-toggle="${i}" ${a.enabled?'checked':''}><button class="control-button" data-edit="${i}">Modifier</button><button class="control-button" data-delete="${i}">Suppr.</button></div>`).join(''):'<p class="simulation-note">Aucune alarme programmée.</p>';$('alarm-list').querySelectorAll('[data-toggle]').forEach(e=>e.onchange=()=>{let a=alarms[+e.dataset.toggle];a.enabled=e.checked;if(!a.enabled)snoozes=snoozes.filter(s=>s.alarm.id!==a.id);saveAlarms();});$('alarm-list').querySelectorAll('[data-edit]').forEach(e=>e.onclick=()=>editAlarm(+e.dataset.edit));$('alarm-list').querySelectorAll('[data-delete]').forEach(e=>e.onclick=()=>{if(confirm('Supprimer cette alarme ?')){let a=alarms[+e.dataset.delete];snoozes=snoozes.filter(s=>s.alarm.id!==a.id);alarms.splice(+e.dataset.delete,1);$('alarm-editor').hidden=true;saveAlarms();}});}
 function editAlarm(i=-1){let a=alarms[i]||{id:Date.now().toString(36)+Math.random().toString(36).slice(2),time:'08:00',days:[0,1,2,3,4,5,6],enabled:true,message:'',color:'#22ee55',brightness:100,speed:400,duration:30,horn:true,hornDuration:1,pattern:'single',hornGap:0.5,border:true,bc:'#ff3030',bb:100,animation:'pulse',snooze:5};let ed=$('alarm-editor');ed.hidden=false;ed.innerHTML=`<div class="control-options"><h3>${i<0?'Nouvelle alarme':'Modifier l’alarme'}</h3><label class="field-label">Heure</label><input id="a-time" type="time" class="field-input" value="${esc(a.time)}"><label class="field-label">Répétition (aucun jour = une fois)</label><div class="days">${[1,2,3,4,5,6,0].map(d=>`<label><input type="checkbox" data-day="${d}" ${a.days.includes(d)?'checked':''}>${days[d]}</label>`).join('')}</div><label class="field-label">Message facultatif</label><input id="a-message" class="field-input" maxlength="40" value="${esc(a.message)}" placeholder="PAUSE"><p id="a-valid" class="simulation-note" aria-live="polite"></p>${details('Réglages du message et du signal',color('a-color','Couleur du texte',a.color)+slider('a-brightness','Luminosité du texte',a.brightness,5,100,5,' %')+slider('a-speed','Défilement',a.speed,200,1000,50,' ms')+slider('a-duration','Durée de l’alarme',a.duration,5,120,5,' s')+check('a-horn','Activer le klaxon',a.horn)+select('a-pattern','Signal sonore',[['single','Un signal'],['double','Deux signaux'],['repeat','Coups répétés']],a.pattern)+slider('a-hornDuration','Durée du signal',a.hornDuration,0.1,10,0.1,' s')+slider('a-hornGap','Intervalle entre les coups',a.hornGap??0.5,0.1,5,0.1,' s')+check('a-border','Contour lumineux',a.border)+color('a-bc','Couleur du contour',a.bc)+slider('a-bb','Luminosité du contour',a.bb,0,100,5,' %')+select('a-animation','Animation',animations,a.animation)+slider('a-snooze','Rappel (Snooze)',a.snooze,1,15,1,' min'))}<div class="control-grid">${btn('a-save','Enregistrer')}${btn('a-cancel','Annuler')}</div></div>`;let validate=()=>{let e=$('a-message');e.value=e.value.toUpperCase();let bad=[...new Set([...e.value].filter(c=>!alphabet.includes(c)))];$('a-valid').textContent=bad.length?'Caractères interdits : '+bad.join(' '):'Lettres : A C E F H I J L O P S U Y · chiffres, espace, tiret';$('a-valid').classList.toggle('validation-error',bad.length>0);$('a-valid').classList.toggle('validation-ok',bad.length===0);e.setAttribute('aria-invalid',String(bad.length>0));$('a-save').disabled=bad.length>0||!$('a-time').value;if(!$('a-time').value&&!bad.length){$('a-valid').textContent='Choisis une heure pour enregistrer.';$('a-valid').classList.add('validation-error');}};$('a-message').oninput=validate;$('a-time').oninput=validate;validate();ed.querySelectorAll('input[type=range]').forEach(e=>e.oninput=()=>{$(e.id+'-value').textContent=e.value+({'a-brightness':' %','a-speed':' ms','a-duration':' s','a-hornDuration':' s','a-hornGap':' s','a-bb':' %','a-snooze':' min'}[e.id]);});$('a-cancel').onclick=()=>ed.hidden=true;$('a-save').onclick=()=>{if(!$('a-time').value||!compatible($('a-message').value))return;let x={...a,time:$('a-time').value,message:$('a-message').value,days:[...ed.querySelectorAll('[data-day]:checked')].map(e=>+e.dataset.day)};for(let k of ['color','brightness','speed','duration','horn','hornDuration','hornGap','pattern','border','bc','bb','animation','snooze']){let e=$('a-'+k);x[k]=e.type==='checkbox'?e.checked:e.type==='range'?+e.value:e.value;}if(i<0)alarms.push(x);else alarms[i]=x;ed.hidden=true;prepareAudio();saveAlarms();};}
 function startAlarm(a){if(current!=='clock'||activeAlarm)return;activeAlarm={alarm:{...a},start:now(),lastSignal:-1};$('alarm-banner').hidden=false;$('alarm-banner').innerHTML=`<p class="alarm">🔔 ${esc(a.message||'ALARME')} — ${esc(a.time)}</p><div class="control-grid">${btn('alarm-stop','Arrêter')}${btn('alarm-snooze','Rappel '+a.snooze+' min')}</div>`;ACSCController.bind($('alarm-stop'), current, 'alarm-stop', ()=>stopAlarm(false));ACSCController.bind($('alarm-snooze'), current, 'alarm-snooze', ()=>stopAlarm(true));renderClock(true);}
 function stopAlarm(snooze){if(!activeAlarm)return;let a=activeAlarm.alarm;if(snooze)snoozes.push({alarm:a,at:now()+a.snooze*60000});activeAlarm=null;stopHorn();if($('alarm-banner'))$('alarm-banner').hidden=true;restartClock();}
-function updateAlarms(){if(ACSCTransport.available&&current==='clock'&&!clockReady)return;if(current!=='clock'){snoozes=snoozes.filter(s=>s.at>now());return;}let d=dateNow(),time=pad(d.getHours())+':'+pad(d.getMinutes()),day=d.getFullYear()+'-'+d.getMonth()+'-'+d.getDate(),minute=day+' '+time;if(minute!==lastMinute){lastMinute=minute;for(let a of alarms){let key=a.id+' '+minute;if(a.enabled&&a.time===time&&(!a.days.length||a.days.includes(d.getDay()))&&!fired.has(key)){fired.add(key);if(!activeAlarm){startAlarm(a);if(!a.days.length){a.enabled=false;saveAlarms();}}}}if(fired.size>1000)fired.clear();}let due=snoozes.find(s=>s.at<=now());if(due&&!activeAlarm){snoozes=snoozes.filter(s=>s!==due);startAlarm(due.alarm);}if(!activeAlarm)return;let a=activeAlarm.alarm,elapsed=now()-activeAlarm.start;if(elapsed>=a.duration*1000){stopAlarm(false);return;}if(a.horn){const cycle=(a.hornDuration+(a.hornGap??0.5))*1000;let slot=a.pattern==='repeat'?Math.floor(elapsed/cycle):a.pattern==='double'&&elapsed>=cycle?1:0;if(slot!==activeAlarm.lastSignal){activeAlarm.lastSignal=slot;playHorn(Math.min(a.hornDuration*1000,a.duration*1000-elapsed));}}}
+function updateAlarms(){if(ACSCTransport.available){remoteAlarmSound();return;}if(ACSCTransport.available&&current==='clock'&&!clockReady)return;if(current!=='clock'){snoozes=snoozes.filter(s=>s.at>now());return;}let d=dateNow(),time=pad(d.getHours())+':'+pad(d.getMinutes()),day=d.getFullYear()+'-'+d.getMonth()+'-'+d.getDate(),minute=day+' '+time;if(minute!==lastMinute){lastMinute=minute;for(let a of alarms){let key=a.id+' '+minute;if(a.enabled&&a.time===time&&(!a.days.length||a.days.includes(d.getDay()))&&!fired.has(key)){fired.add(key);if(!activeAlarm){startAlarm(a);if(!a.days.length){a.enabled=false;saveAlarms();}}}}if(fired.size>1000)fired.clear();}let due=snoozes.find(s=>s.at<=now());if(due&&!activeAlarm){snoozes=snoozes.filter(s=>s!==due);startAlarm(due.alarm);}if(!activeAlarm)return;let a=activeAlarm.alarm,elapsed=now()-activeAlarm.start;if(elapsed>=a.duration*1000){stopAlarm(false);return;}if(a.horn){const cycle=(a.hornDuration+(a.hornGap??0.5))*1000;let slot=a.pattern==='repeat'?Math.floor(elapsed/cycle):a.pattern==='double'&&elapsed>=cycle?1:0;if(slot!==activeAlarm.lastSignal){activeAlarm.lastSignal=slot;playHorn(Math.min(a.hornDuration*1000,a.duration*1000-elapsed));}}}
 // Initialisation
  document.title=config.appName;$('app-name').textContent=config.appName;$('club-name').textContent=config.clubName;$('club-logo').src=config.logo;document.documentElement.style.setProperty('--primary',config.primaryColor);document.getElementById('app-version').textContent='Version '+APP_VERSION+' — Développement';ACSCSimulation.schedule(()=>{if(!ACSCTransport.available&&shot.running){if(remaining()<=0)finishShot();else renderShot();}},20);ACSCSimulation.schedule(()=>{updateAlarms();renderClock();},40);
 
@@ -1672,17 +1672,20 @@ document.addEventListener('DOMContentLoaded',()=>{
 });
 
 // V0.20.1 : horloge ESP32, lecture avant toute synchronisation automatique.
+let clockWriting=false, clockQueued=null, alarmSent=null, alarmBoot="", alarmDirty=true;
 let clockReady=false, clockTask=null, clockBoot='', clockEpoch=0, clockNext=0, clockNotice='Connexion à l’horloge ESP32…';
 function clockRemoteUI(){
  if(current!=='clock'||!$('sync-status'))return;
- $('sync').disabled=!!clockTask||!clockBoot;
- $('apply-time').disabled=!!clockTask||!clockReady;
+ $('sync').disabled=clockWriting||!clockBoot;
+ $('apply-time').disabled=clockWriting||!clockReady;
  if(!clockReady){$('clock-time').textContent='--:--:--';$('clock-date').textContent='';$('cp1').innerHTML='';$('cp2').innerHTML='';$('sync-status').textContent=clockNotice;}
  const notes=page.querySelectorAll('.simulation-note');
- const note=notes[notes.length-1];if(note)note.textContent='Horloge ESP32 autonome — alarmes encore simulées sur le téléphone.';
+ const note=notes[notes.length-1];if(note)note.textContent='Horloge et alarmes ESP32 — restitution sonore simulée.';
 }
 async function clockRemote(cmd='CLOCK_GET',value=''){
- if(!ACSCTransport.available||clockTask||current!=='clock'||document.hidden)return;
+ if(!ACSCTransport.available||current!=='clock'||document.hidden)return;
+ if(clockTask){if(cmd!=='CLOCK_GET')clockQueued=[cmd,value];return;}
+ clockWriting=cmd!=='CLOCK_GET';
  const generation=clockEpoch;
  clockTask=(async()=>{
   try{
@@ -1696,12 +1699,19 @@ async function clockRemote(cmd='CLOCK_GET',value=''){
    const v=a.clock;
    if(!v||v.valid!==true||typeof v.manual!=='boolean'||!Number.isSafeInteger(v.epochMs)||v.epochMs<946684800000||v.epochMs>4102444800000)throw Error('Horloge non disponible');
    const refresh=!clockReady||cmd!=='CLOCK_GET'||Math.abs(dateNow().getTime()-v.epochMs)>1000;
+   if(alarmBoot!==a.boot){alarmBoot=a.boot;alarmDirty=true;alarmSent=null;}
    clockBoot=a.boot;clock.ref=v.epochMs;clock.mono=now();clock.manual=v.manual;clockReady=true;
    if(current==='clock'&&refresh)restartClock();
+   if(alarmDirty&&current==='clock'){
+    const payload=alarmPayload();
+    if(payload!==alarmSent){a=await ACSCTransport.execute('ALARM_CONFIG',payload,clockBoot);alarmSent=payload;}
+    alarmDirty=false;
+   }
+   if(current==='clock')applyRemoteAlarm(a.clockAlarm);
   }catch(e){if(generation===clockEpoch){clockReady=false;clockBoot='';clockNotice='Horloge indisponible — nouvelle tentative';}}
  })();
  clockRemoteUI();
- try{await clockTask;}finally{clockTask=null;clockNext=Date.now()+1000;clockRemoteUI();}
+ try{await clockTask;}finally{clockTask=null;clockWriting=false;clockNext=Date.now()+1000;clockRemoteUI();if(clockQueued){const q=clockQueued;clockQueued=null;clockRemote(...q);}}
 }
 if(ACSCTransport.available){
  const baseClock20=buildClock;
@@ -1711,4 +1721,37 @@ if(ACSCTransport.available){
  window.addEventListener('offline',invalidateClock);
  window.addEventListener('online',()=>clockRemote());
  document.addEventListener('visibilitychange',()=>{if(document.hidden)invalidateClock();else clockRemote();});
+}
+
+function alarmPayload(){
+ const base=dateNow(), rows=[];
+ for(const a of alarms.filter(x=>x.enabled)){
+  const [h,m]=a.time.split(':').map(Number);
+  for(const day of (a.days.length?a.days:[null])){
+   const d=new Date(base);d.setHours(h,m,0,0);
+   if(day!==null)d.setDate(d.getDate()+(day-d.getDay()+7)%7);
+   if(d.getTime()+60000<=base.getTime())d.setDate(d.getDate()+(day===null?1:7));
+   rows.push([a.id,Math.floor(+d/60000),day===null?0:10080,a.duration,a.snooze].join(',')+';');
+  }
+ }
+ if(rows.length>64)throw Error('Maximum 64 occurrences');return rows.join('');
+}
+function applyRemoteAlarm(v){
+ if(!v)return;
+ if(!v.id){if(activeAlarm)stopAlarm(false);return;}
+ if(activeAlarm?.alarm.id===v.id)return;
+ if(activeAlarm)stopAlarm(false);
+ const a=alarms.find(x=>x.id===v.id);if(!a)return;
+ startAlarm(a);if(!activeAlarm)return;activeAlarm.start=now()-v.elapsed;
+ $('alarm-stop').onclick=()=>clockRemote('ALARM_STOP');$('alarm-snooze').onclick=()=>clockRemote('ALARM_SNOOZE');
+}
+function remoteAlarmSound(){
+ if(current!=='clock'||!clockReady||!activeAlarm)return;
+ const a=activeAlarm.alarm, elapsed=now()-activeAlarm.start;
+ if(elapsed>=a.duration*1000){stopAlarm(false);return;}
+ if(!a.horn)return;
+ const cycle=(a.hornDuration+(a.hornGap??0.5))*1000;
+ const slot=Math.floor(elapsed/cycle);
+ if((a.pattern==='single'&&slot>0)||(a.pattern==='double'&&slot>1))return;
+ if(slot!==activeAlarm.lastSignal){activeAlarm.lastSignal=slot;const left=a.hornDuration*1000-elapsed%cycle;if(left>0)playHorn(Math.min(left,a.duration*1000-elapsed));}
 }
