@@ -55,7 +55,7 @@ function renderClock(force=false){if(current!=='clock'||!$('cp1'))return;if(ACSC
 // Alarmes : stockage local, répétitions et priorité au sport
 let alarms=[];try{const a=JSON.parse(localStorage.getItem('acsc-alarms-v06')||'[]');if(Array.isArray(a))alarms=a.filter(x=>x&&typeof x.id==='string'&&typeof x.time==='string'&&Array.isArray(x.days)&&typeof x.message==='string'&&compatible(x.message));}catch(e){}
 let activeAlarm=null,snoozes=[],fired=new Set(),lastMinute='';const days=['Dim','Lun','Mar','Mer','Jeu','Ven','Sam'];
-function saveAlarms(){if(ACSCTransport.available)alarmDirty=true;try{localStorage.setItem('acsc-alarms-v06',JSON.stringify(alarms));}catch(e){alert('Impossible de sauvegarder les alarmes dans ce navigateur.');}renderAlarmList();}
+function saveAlarms(){if(ACSCTransport.available)alarmDirty=true;alarmRetryAt=0;try{localStorage.setItem('acsc-alarms-v06',JSON.stringify(alarms));}catch(e){alert('Impossible de sauvegarder les alarmes dans ce navigateur.');}renderAlarmList();}
 function renderAlarmList(){if(current!=='clock'||!$('alarm-list'))return;$('alarm-count').textContent='('+alarms.filter(a=>a.enabled).length+' active(s))';$('alarm-list').innerHTML=alarms.length?alarms.map((a,i)=>`<div class="alarm-row"><div><strong>${esc(a.time)}</strong><small>${esc(a.message||'Alarme')} · ${a.days.length===7?'Tous les jours':a.days.length?a.days.map(d=>days[d]).join(', '):'Une fois'}</small></div><input type="checkbox" aria-label="Activer alarme" data-toggle="${i}" ${a.enabled?'checked':''}><button class="control-button" data-edit="${i}">Modifier</button><button class="control-button" data-delete="${i}">Suppr.</button></div>`).join(''):'<p class="simulation-note">Aucune alarme programmée.</p>';$('alarm-list').querySelectorAll('[data-toggle]').forEach(e=>e.onchange=()=>{let a=alarms[+e.dataset.toggle];a.enabled=e.checked;if(!a.enabled)snoozes=snoozes.filter(s=>s.alarm.id!==a.id);saveAlarms();});$('alarm-list').querySelectorAll('[data-edit]').forEach(e=>e.onclick=()=>editAlarm(+e.dataset.edit));$('alarm-list').querySelectorAll('[data-delete]').forEach(e=>e.onclick=()=>{if(confirm('Supprimer cette alarme ?')){let a=alarms[+e.dataset.delete];snoozes=snoozes.filter(s=>s.alarm.id!==a.id);alarms.splice(+e.dataset.delete,1);$('alarm-editor').hidden=true;saveAlarms();}});}
 function editAlarm(i=-1){let a=alarms[i]||{id:Date.now().toString(36)+Math.random().toString(36).slice(2),time:'08:00',days:[0,1,2,3,4,5,6],enabled:true,message:'',color:'#22ee55',brightness:100,speed:400,duration:30,horn:true,hornDuration:1,pattern:'single',hornGap:0.5,border:true,bc:'#ff3030',bb:100,animation:'pulse',snooze:5};let ed=$('alarm-editor');ed.hidden=false;ed.innerHTML=`<div class="control-options"><h3>${i<0?'Nouvelle alarme':'Modifier l’alarme'}</h3><label class="field-label">Heure</label><input id="a-time" type="time" class="field-input" value="${esc(a.time)}"><label class="field-label">Répétition (aucun jour = une fois)</label><div class="days">${[1,2,3,4,5,6,0].map(d=>`<label><input type="checkbox" data-day="${d}" ${a.days.includes(d)?'checked':''}>${days[d]}</label>`).join('')}</div><label class="field-label">Message facultatif</label><input id="a-message" class="field-input" maxlength="40" value="${esc(a.message)}" placeholder="PAUSE"><p id="a-valid" class="simulation-note" aria-live="polite"></p>${details('Réglages du message et du signal',color('a-color','Couleur du texte',a.color)+slider('a-brightness','Luminosité du texte',a.brightness,5,100,5,' %')+slider('a-speed','Défilement',a.speed,200,1000,50,' ms')+slider('a-duration','Durée de l’alarme',a.duration,5,120,5,' s')+check('a-horn','Activer le klaxon',a.horn)+select('a-pattern','Signal sonore',[['single','Un signal'],['double','Deux signaux'],['repeat','Coups répétés']],a.pattern)+slider('a-hornDuration','Durée du signal',a.hornDuration,0.1,10,0.1,' s')+slider('a-hornGap','Intervalle entre les coups',a.hornGap??0.5,0.1,5,0.1,' s')+check('a-border','Contour lumineux',a.border)+color('a-bc','Couleur du contour',a.bc)+slider('a-bb','Luminosité du contour',a.bb,0,100,5,' %')+select('a-animation','Animation',animations,a.animation)+slider('a-snooze','Rappel (Snooze)',a.snooze,1,15,1,' min'))}<div class="control-grid">${btn('a-save','Enregistrer')}${btn('a-cancel','Annuler')}</div></div>`;let validate=()=>{let e=$('a-message');e.value=e.value.toUpperCase();let bad=[...new Set([...e.value].filter(c=>!alphabet.includes(c)))];$('a-valid').textContent=bad.length?'Caractères interdits : '+bad.join(' '):'Lettres : A C E F H I J L O P S U Y · chiffres, espace, tiret';$('a-valid').classList.toggle('validation-error',bad.length>0);$('a-valid').classList.toggle('validation-ok',bad.length===0);e.setAttribute('aria-invalid',String(bad.length>0));$('a-save').disabled=bad.length>0||!$('a-time').value;if(!$('a-time').value&&!bad.length){$('a-valid').textContent='Choisis une heure pour enregistrer.';$('a-valid').classList.add('validation-error');}};$('a-message').oninput=validate;$('a-time').oninput=validate;validate();ed.querySelectorAll('input[type=range]').forEach(e=>e.oninput=()=>{$(e.id+'-value').textContent=e.value+({'a-brightness':' %','a-speed':' ms','a-duration':' s','a-hornDuration':' s','a-hornGap':' s','a-bb':' %','a-snooze':' min'}[e.id]);});$('a-cancel').onclick=()=>ed.hidden=true;$('a-save').onclick=()=>{if(!$('a-time').value||!compatible($('a-message').value))return;let x={...a,time:$('a-time').value,message:$('a-message').value,days:[...ed.querySelectorAll('[data-day]:checked')].map(e=>+e.dataset.day)};for(let k of ['color','brightness','speed','duration','horn','hornDuration','hornGap','pattern','border','bc','bb','animation','snooze']){let e=$('a-'+k);x[k]=e.type==='checkbox'?e.checked:e.type==='range'?+e.value:e.value;}if(i<0)alarms.push(x);else alarms[i]=x;ed.hidden=true;prepareAudio();saveAlarms();};}
 function startAlarm(a){if(current!=='clock'||activeAlarm)return;activeAlarm={alarm:{...a},start:now(),lastSignal:-1};$('alarm-banner').hidden=false;$('alarm-banner').innerHTML=`<p class="alarm">🔔 ${esc(a.message||'ALARME')} — ${esc(a.time)}</p><div class="control-grid">${btn('alarm-stop','Arrêter')}${btn('alarm-snooze','Rappel '+a.snooze+' min')}</div>`;ACSCController.bind($('alarm-stop'), current, 'alarm-stop', ()=>stopAlarm(false));ACSCController.bind($('alarm-snooze'), current, 'alarm-snooze', ()=>stopAlarm(true));renderClock(true);}
@@ -1673,14 +1673,15 @@ document.addEventListener('DOMContentLoaded',()=>{
 
 // V0.20.1 : horloge ESP32, lecture avant toute synchronisation automatique.
 let clockWriting=false, clockQueued=null, alarmSent=null, alarmBoot="", alarmDirty=true;
+let alarmRetryAt=0, alarmNotice="", clockFailures=0;
 let clockReady=false, clockTask=null, clockBoot='', clockEpoch=0, clockNext=0, clockNotice='Connexion à l’horloge ESP32…';
 function clockRemoteUI(){
  if(current!=='clock'||!$('sync-status'))return;
- $('sync').disabled=clockWriting||!clockBoot;
- $('apply-time').disabled=clockWriting||!clockReady;
+ $('sync').disabled=clockWriting||!clockBoot||clockFailures>0;
+ $('apply-time').disabled=clockWriting||!clockReady||clockFailures>0;
  if(!clockReady){$('clock-time').textContent='--:--:--';$('clock-date').textContent='';$('cp1').innerHTML='';$('cp2').innerHTML='';$('sync-status').textContent=clockNotice;}
  const notes=page.querySelectorAll('.simulation-note');
- const note=notes[notes.length-1];if(note)note.textContent='Horloge et alarmes ESP32 — restitution sonore simulée.';
+ const note=notes[notes.length-1];if(note)note.textContent='Horloge et alarmes ESP32 — restitution sonore simulée.'+(alarmNotice?' '+alarmNotice:'')+(clockFailures&&clockReady?' Heure estimée — vérification de la connexion…':'');
 }
 async function clockRemote(cmd='CLOCK_GET',value=''){
  if(!ACSCTransport.available||current!=='clock'||document.hidden)return;
@@ -1699,16 +1700,26 @@ async function clockRemote(cmd='CLOCK_GET',value=''){
    const v=a.clock;
    if(!v||v.valid!==true||typeof v.manual!=='boolean'||!Number.isSafeInteger(v.epochMs)||v.epochMs<946684800000||v.epochMs>4102444800000)throw Error('Horloge non disponible');
    const refresh=!clockReady||cmd!=='CLOCK_GET'||Math.abs(dateNow().getTime()-v.epochMs)>1000;
-   if(alarmBoot!==a.boot){alarmBoot=a.boot;alarmDirty=true;alarmSent=null;}
-   clockBoot=a.boot;clock.ref=v.epochMs;clock.mono=now();clock.manual=v.manual;clockReady=true;
+   if(alarmBoot!==a.boot){alarmBoot=a.boot;alarmDirty=true;alarmSent=null;alarmRetryAt=0;}
+   clockBoot=a.boot;clock.ref=v.epochMs;clock.mono=now();clock.manual=v.manual;clockReady=true;clockFailures=0;
    if(current==='clock'&&refresh)restartClock();
-   if(alarmDirty&&current==='clock'){
-    const payload=alarmPayload();
-    if(payload!==alarmSent){a=await ACSCTransport.execute('ALARM_CONFIG',payload,clockBoot);alarmSent=payload;}
-    alarmDirty=false;
-   }
    if(current==='clock')applyRemoteAlarm(a.clockAlarm);
-  }catch(e){if(generation===clockEpoch){clockReady=false;clockBoot='';clockNotice='Horloge indisponible — nouvelle tentative';}}
+   if(alarmDirty&&current==='clock'&&Date.now()>=alarmRetryAt){
+    try{
+     const payload=alarmPayload();
+     if(payload!==alarmSent){
+      const ack=await ACSCTransport.execute('ALARM_CONFIG',payload,clockBoot);
+      if(generation!==clockEpoch)return;
+      alarmSent=payload;
+      if(current==='clock')applyRemoteAlarm(ack.clockAlarm);
+     }
+     alarmDirty=alarmPayload()!==payload;alarmNotice='';
+    }catch(e){if(generation===clockEpoch){alarmRetryAt=Date.now()+10000;alarmNotice='Alarmes non synchronisées : '+(e.message||'erreur')+'. Nouvelle tentative dans 10 s.';console.warn('ALARM_CONFIG',e);}}
+   }
+  }catch(e){if(generation===clockEpoch){
+   if(cmd==='CLOCK_GET'){clockFailures++;if(clockFailures>=2||!clockReady){clockReady=false;clockBoot='';clockNotice='Horloge indisponible — nouvelle tentative';}}
+   else {alarmNotice='Commande non confirmée : '+(e.message||'erreur');clockNext=0;}
+  }}
  })();
  clockRemoteUI();
  try{await clockTask;}finally{clockTask=null;clockWriting=false;clockNext=Date.now()+1000;clockRemoteUI();if(clockQueued){const q=clockQueued;clockQueued=null;clockRemote(...q);}}
@@ -1717,7 +1728,7 @@ if(ACSCTransport.available){
  const baseClock20=buildClock;
  buildClock=function(){clockEpoch++;clockReady=false;clockNotice='Lecture de l’heure ESP32…';baseClock20();clockRemoteUI();};
  setInterval(()=>{if(current==='clock'&&Date.now()>=clockNext)clockRemote();},250);
- const invalidateClock=()=>{clockEpoch++;clockReady=false;clockBoot='';clockNotice='Connexion à l’horloge ESP32…';clockRemoteUI();};
+ const invalidateClock=()=>{clockEpoch++;clockReady=false;clockFailures=0;clockBoot='';clockQueued=null;clockNotice='Connexion à l’horloge ESP32…';clockRemoteUI();};
  window.addEventListener('offline',invalidateClock);
  window.addEventListener('online',()=>clockRemote());
  document.addEventListener('visibilitychange',()=>{if(document.hidden)invalidateClock();else clockRemote();});
