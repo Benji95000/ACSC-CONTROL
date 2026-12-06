@@ -16,7 +16,7 @@ function openPage(p){current=p;home.hidden=true;page.hidden=false;sim.hidden=tru
 function goHome(){if(current==='settings')trSilence();if(current==='show'){if(showRun&&!confirm('Arrêter le spectacle ?'))return;showStop();}if(current==='training'&&!trLeave())return;if(current==='stopwatch'){if(sw.state==='running'&&!confirm('Arrêter le chronomètre et revenir à l’accueil ?'))return;swReset();}if(current==='timer'){mtHome();return;}if(current==='tournament'&&tour){if(!confirm('Arrêter le tournoi et revenir à l’accueil ?'))return;endTournament();}if(current==='shotclock'&&ACSCTransport.available){if(shot.running&&!confirm('Revenir à l’accueil ? Le décompte des 24 secondes continuera.'))return;}else if(current==='shotclock'){if(shot.running&&!confirm('Arrêter le chronomètre et revenir à l’accueil ?'))return;stopShot();if(shot.alarm)shot.ms=24000;cancelEnd();cancelTest();stopHorn();}if(current==='clock')stopAlarm(false);current='home';page.hidden=true;home.hidden=false;sim.hidden=true;renderShot(true);window.scrollTo(0,0);}
 document.querySelectorAll('.menu-button').forEach(b=>b.onclick=()=>openPage(b.dataset.page));
 let audio=null,osc=[],gain=null,filter=null,hornTimer=null,hornPlaying=false;
-function prepareAudio(){try{const A=window.AudioContext||window.webkitAudioContext;if(!A)return;audio=audio||new A();if(audio.state==='suspended')audio.resume().catch(()=>{});}catch(e){}}
+function prepareAudio(){try{const A=window.AudioContext||window.webkitAudioContext;if(!A)return; if(!audio||audio.state==='closed')audio=new A();if(audio.state==='suspended'||audio.state==='interrupted')audio.resume().catch(()=>{});}catch(e){}}
 function hornButton(){if($('horn')){$('horn').textContent=hornPlaying?'🔊 BIIIIIP':'🔊 Klaxon';$('horn').classList.toggle('horn-active',hornPlaying);}}
 function stopHorn(){clearTimeout(hornTimer);hornTimer=null;osc.forEach(o=>{try{o.stop();}catch(e){}try{o.disconnect();}catch(e){}});osc=[];try{gain?.disconnect();filter?.disconnect();}catch(e){}gain=filter=null;hornPlaying=false;hornButton();}
 function playHorn(ms=1000){stopHorn();prepareAudio();hornPlaying=true;hornButton();if(audio){try{let t=audio.currentTime;gain=audio.createGain();gain.gain.value=.12;filter=audio.createBiquadFilter();filter.type='lowpass';filter.frequency.value=650;gain.connect(filter);filter.connect(audio.destination);[110,150].forEach(f=>{let o=audio.createOscillator();o.type='square';o.frequency.value=f;o.connect(gain);o.start();o.stop(t+ms/1000);osc.push(o);});}catch(e){}}hornTimer=setTimeout(stopHorn,ms);}
@@ -1886,3 +1886,51 @@ if(ACSCTransport.available){
  const timerInvalidate=()=>{timerEpoch++;timerReady=false;timerNotice='Connexion aux panneaux…';if(current==='timer')mtRender();};
  window.addEventListener('offline',timerInvalidate);window.addEventListener('online',()=>{timerNext=0;timerRefresh();});document.addEventListener('visibilitychange',()=>{if(document.hidden)timerInvalidate();else{timerNext=0;timerRefresh();}});
 }
+
+// V0.20.3.1 — état explicite du minuteur et réactivation audio locale.
+// iOS peut exiger un geste après chaque nouvelle ouverture de la PWA.
+style.textContent+=`#mt-status{display:flex;align-items:center;justify-content:center;gap:8px;padding:10px 12px;border:1px solid #62626b;border-radius:10px;font-weight:800;font-size:15px;color:#e0e0e5;background:#29292e;margin:0 0 10px}#mt-status::before{content:'';width:10px;height:10px;border-radius:50%;background:currentColor;flex:none}#mt-status[data-state="running"]{background:#123923;border-color:#33995b;color:#8ef0ad}#mt-status[data-state="paused"]{background:#422b16;border-color:#b97524;color:#ffd093}#mt-status[data-state="finished"]{background:#401c24;border-color:#bd5362;color:#ffb5bd}#mt-status[data-state="unknown"]{background:#292319;border-color:#66502b;color:#ffce85}#mt-audio-enable{background:#292319;border-color:#a17836;color:#ffdb9c;width:100%;margin:0 0 12px;font-size:14px;min-height:44px}`;
+function timerAudioUI(){
+ if(current!=='timer'||!$('mt-audio-enable'))return;
+ const b=$('mt-audio-enable'),known=!ACSCTransport.available||timerReady;
+ const relevant=known&&mc.autoHorn&&['running','paused'].includes(mt.state);
+ const supported=!!(window.AudioContext||window.webkitAudioContext);
+ b.hidden=!relevant||audio?.state==='running';
+ b.disabled=!supported;
+ const label=supported?'🔊 Activer le son du téléphone':'Son du téléphone indisponible';
+ if(b.textContent!==label)b.textContent=label;
+}
+const timerRender203=mtRender;
+mtRender=function(){
+ timerRender203();
+ if(current!=='timer'||!$('mt-status'))return;
+ const known=!ACSCTransport.available||timerReady;
+ const state=known?mt.state:'unknown';
+ const status=$('mt-status');
+ const key=['zero','show','done'].includes(state)?'finished':state;
+ if(status.dataset.state!==key)status.dataset.state=key;
+ const suffix=known?status.textContent.match(/ — (jours|heures|minutes|secondes)$/)?.[0]||'':'';
+ const label=({ready:'NON LANCÉ',running:'EN COURS',paused:'EN PAUSE',zero:'TERMINÉ',show:'TERMINÉ — Spectacle RGB',done:'TERMINÉ',unknown:'ÉTAT NON CONFIRMÉ'})[state]||'ÉTAT NON CONFIRMÉ';
+ status.textContent=label+suffix;
+ timerAudioUI();
+};
+const timerBuild203=buildTimer;
+buildTimer=function(){
+ timerBuild203();
+ const status=$('mt-status');if(!status)return;
+ const b=document.createElement('button');b.id='mt-audio-enable';b.type='button';b.className='control-button';b.hidden=true;
+ b.onclick=()=>{prepareAudio();timerAudioUI();};
+ status.after(b);timerAudioUI();
+};
+// A real click is required on some iPhones. Never start, stop or alter the timer here.
+document.addEventListener('click',e=>{
+ if(!e.isTrusted||document.hidden)return;
+ if(current==='timer'||e.target.closest?.('[data-page="timer"]')){
+  if(audio?.state!=='running')prepareAudio();
+  timerAudioUI();
+ }
+},true);
+// Resume an existing context when the app returns to the foreground, if permitted.
+document.addEventListener('visibilitychange',()=>{
+ if(!document.hidden&&current==='timer'&&audio&&audio.state!=='running'){prepareAudio();timerAudioUI();}
+});
