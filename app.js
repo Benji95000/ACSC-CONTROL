@@ -41,13 +41,13 @@ function buildShot(){$('content').innerHTML=`<div class="control-card"><div id="
 function renderShot(force=false){if(current==='shotclock'&&ACSCTransport.available&&typeof remoteReady!=='undefined'&&!remoteReady){remoteUI();return;}if(['clock','tournament','timer','stopwatch','settings'].includes(current))return;let s=Math.ceil(remaining()/1000),key=JSON.stringify([s,shot.running,shot.blank,shot.color,shot.alarm,shot.test,shot.bb]);if(!force&&key===shotKey)return;shotKey=key;let html=display(shot.blank?'  ':pad(s),shot.color,100,shot.alarm||shot.test,shot.bb);if(v121Combined()&&!shot.blank)html=v121Time(s,shot.color,100,shot.alarm||shot.test,shot.bb);['panel-1','panel-2'].forEach((id,i)=>$(id).innerHTML=p12Panel(html,i));const first=$('panel-1').parentElement,second=$('panel-2').parentElement;second.hidden=p12Same()&&!v121Combined();first.querySelector('p').textContent=p12Same()?p12.names.join(' / '):p12.names[0];second.querySelector('p').textContent=p12.names[1];first.parentElement.classList.toggle('shared',p12Same()&&!v121Combined());if(current!=='shotclock')return;$('shot-display').innerHTML=p12Pair(html)+(shot.blank?`<div class="operator-time">${s} s</div><div class="operator-note">Panneaux masqués — Temps opérateur</div>`:'');$('start').textContent=shot.running?'Ⅱ ARRÊTER':'▶ DÉMARRER';$('start').classList.toggle('running',shot.running);$('shot-status').textContent=shot.alarm?'FIN DE POSSESSION':shot.running?'Chronomètre en cours':shot.test?'Test du contour lumineux':s===0?'Temps écoulé':'Chronomètre arrêté';$('shot-status').classList.toggle('alarm',shot.alarm);$('blank').textContent=shot.blank?'Afficher':'Masquer';$('test').disabled=shot.running||shot.alarm;$('test').textContent=shot.test?'Arrêter le test':'Tester le contour lumineux';}
 // Horloge
 const clock={mode:'scroll',seconds:false,colorMode:'uniform',color:'#22ee55',hours:'#22ee55',minutes:'#22ee55',secColor:'#ff3030',separator:'#ffffff',brightness:100,speed:400,pause:1000,alternate:2000,border:false,bc:'#22ee55',bb:100,animation:'fixed',ref:Date.now(),mono:now(),manual:false};
-const dateNow=()=>new Date(clock.manual ? clock.ref + now() - clock.mono : Date.now());let frames=[],frame=0,next=0,clockKey='',lastTime='';
-function syncClock(){clock.ref=Date.now();clock.mono=now();clock.manual=false;restartClock();}
+const dateNow=()=>new Date((clock.manual || clock.fromBoard) ? clock.ref + now() - clock.mono : Date.now());let frames=[],frame=0,next=0,clockKey='',lastTime='';
+function syncClock(){clock.ref=Date.now();clock.mono=now();clock.manual=false;clock.fromBoard=false;restartClock();}
 function restartClock(){frames=[];frame=0;next=0;clockKey='';lastTime='';renderClock(true);}
 function cc(type){return clock.colorMode==='uniform'?clock.color:clock[type];}
 const animations=[['fixed','Fixe'],['pulse','Respiration'],['chase','Rotation']];
 function buildClock(){let d=dateNow();$('content').innerHTML=`<div class="control-card"><p class="timer-status">Heure actuelle</p><div id="clock-time" class="clock-time"></div><div id="clock-date" class="clock-date"></div><div id="sync-status" class="sync-status"></div><div class="clock-panels"><div class="clock-panel"><div id="cp1"></div><p>Panneau 1</p></div><div class="clock-panel"><div id="cp2"></div><p>Panneau 2</p></div></div><div id="alarm-banner" class="alarm-banner" hidden></div>${btn('sync','↻ Synchroniser l’heure','full-button')}${details('🔔 Réveil et alarmes <span id="alarm-count"></span>',`<div id="alarm-list"></div>${btn('add-alarm','+ Ajouter une alarme','full-button')}<div id="alarm-editor" hidden></div><p class="simulation-note">Alarmes gérées par l’ESP32 ; le téléphone simule le signal visuel et sonore lorsqu’il est connecté.</p>`,'alarm-section')}${details('⚙ Réglages d’affichage',select('mode','Type d’affichage',[['scroll','Défilant'],['alternate','Alterné'],['split','Heures / minutes séparées']],clock.mode)+check('seconds','Afficher les secondes',clock.seconds)+'<p id="split-note" class="simulation-note" hidden>Secondes non affichées en mode séparé.</p>'+select('colorMode','Style de couleurs',[['uniform','Couleur uniforme'],['custom','Couleurs différenciées']],clock.colorMode)+`<div id="uniform">${color('color','Couleur de l’heure',clock.color)}</div><div id="custom">${color('hours','Heures',clock.hours)}${color('minutes','Minutes',clock.minutes)}${color('secColor','Secondes',clock.secColor)}${color('separator','Séparateurs',clock.separator)}</div>`+slider('brightness','Luminosité des chiffres',clock.brightness,5,100,5,' %')+`<div id="scroll-options">${slider('speed','Vitesse de défilement',clock.speed,200,1000,50,' ms')}${slider('pause','Pause entre défilements',clock.pause,0,5000,500,' ms')}</div><div id="alternate-options">${slider('alternate','Durée de chaque affichage',clock.alternate,1000,5000,500,' ms')}</div>`)}${details('✨ Contour lumineux',check('border','Activer le contour lumineux',clock.border)+`<div id="border-options">${color('bc','Couleur du contour',clock.bc)}${select('animation','Animation',animations,clock.animation)}${slider('bb','Luminosité du contour',clock.bb,0,100,5,' %')}</div>`)}${details('🕒 Réglage manuel de l’heure',`<label class="field-label">Nouvelle heure</label><input id="manual" class="field-input" type="time" step="1" value="${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}">${btn('apply-time','Appliquer cette heure','full-button')}<p class="simulation-note">Ne modifie pas l’heure de ton appareil.</p>`)}<p class="simulation-note">ESP32 maître des durées — événements visuels et sonores simulés dans l’application.</p></div>`;
-ACSCController.bind($('sync'), current, 'sync', ()=>{prepareAudio();syncClock();});ACSCController.bind($('apply-time'), current, 'apply-time', ()=>{let v=$('manual').value;if(!v)return;let a=v.split(':').map(Number),d=dateNow();d.setHours(a[0],a[1],a[2]||0,0);clock.ref=d.getTime();clock.mono=now();clock.manual=true;restartClock();});for(let k of ['mode','seconds','colorMode','color','hours','minutes','secColor','separator','brightness','speed','pause','alternate','border','bc','bb','animation']){$(k).oninput=e=>{let el=e.target;clock[k]=el.type==='checkbox'?el.checked:el.type==='range'?+el.value:el.value;if($(k+'-value'))$(k+'-value').textContent=el.value+(['brightness','bb'].includes(k)?' %':' ms');clockOptions();restartClock();};} $('add-alarm').onclick=()=>editAlarm();renderAlarmList();clockOptions();if(!clock.manual)syncClock();else restartClock();}
+ACSCController.bind($('sync'), current, 'sync', ()=>{prepareAudio();syncClock();});ACSCController.bind($('apply-time'), current, 'apply-time', ()=>{let v=$('manual').value;if(!v)return;let a=v.split(':').map(Number),d=dateNow();d.setHours(a[0],a[1],a[2]||0,0);clock.ref=d.getTime();clock.mono=now();clock.manual=true;restartClock();});for(let k of ['mode','seconds','colorMode','color','hours','minutes','secColor','separator','brightness','speed','pause','alternate','border','bc','bb','animation']){$(k).oninput=e=>{let el=e.target;clock[k]=el.type==='checkbox'?el.checked:el.type==='range'?+el.value:el.value;if($(k+'-value'))$(k+'-value').textContent=el.value+(['brightness','bb'].includes(k)?' %':' ms');clockOptions();restartClock();};} $('add-alarm').onclick=()=>editAlarm();renderAlarmList();clockOptions();restartClock();}
 function clockOptions(){$('uniform').hidden=clock.colorMode!=='uniform';$('custom').hidden=clock.colorMode!=='custom';$('scroll-options').hidden=clock.mode!=='scroll';$('alternate-options').hidden=clock.mode!=='alternate';$('border-options').hidden=!clock.border;$('seconds').disabled=clock.mode==='split';$('split-note').hidden=clock.mode!=='split';}
 function clockPanels(d) {
  const h = pad(d.getHours()), m = pad(d.getMinutes()), s = pad(d.getSeconds());
@@ -80,7 +80,7 @@ function clockPanels(d) {
  if (width===2) return [view,view];
  return [0,2].map(start=>({text:view.text.slice(start,start+2), colors:view.colors.slice(start,start+2)}));
 }
-function renderClock(force=false){if(current!=='clock'||!$('cp1'))return;let d=dateNow(),t=pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds());if(force||t!==lastTime){lastTime=t;$('clock-time').textContent=t;$('clock-date').textContent=d.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'});$('sync-status').textContent=clock.manual?'● Heure réglée manuellement':'● Heure synchronisée avec cet appareil';}let p=clockPanels(d),b=clock.border,bc=clock.bc,bb=clock.bb,anim=clock.animation,bright=clock.brightness;if(activeAlarm){let a=activeAlarm.alarm;let text=' '+(a.message||pad(d.getHours())+'H'+pad(d.getMinutes()))+'  ';let i=Math.floor((now()-activeAlarm.start)/a.speed)%(text.length-1);let x={text:text.slice(i,i+2),colors:a.color};p=[x,x];b=a.border;bc=a.bc;bb=a.bb;anim=a.animation;bright=a.brightness;}if(v121Combined()&&clock.mode!=='scroll'&&!activeAlarm)p=[{text:pad(d.getHours()),colors:getV121ClockColor('hours')},{text:pad(d.getMinutes()),colors:getV121ClockColor('minutes')}];let phase=b&&anim!=='fixed'?Math.floor(now()/80):0,key=JSON.stringify([p,b,bc,bb,anim,bright,phase,clock.mode,!!activeAlarm]);if(!force&&key===clockKey)return;clockKey=key;const shared=v121Layout()==='separate'&&(clock.mode!=='split'||!!activeAlarm)&&p12Same();const first=$('cp1').parentElement,second=$('cp2').parentElement;second.hidden=shared;first.parentElement.classList.toggle('shared',shared);first.querySelector('p').textContent=shared?p12.names.join(' / '):p12.names[0];second.querySelector('p').textContent=p12.names[1];(v121Swap()?[p[1],p[0]]:p).forEach((x,i)=>{if(i===0||!shared)$('cp'+(i+1)).innerHTML=p12Panel(display(x.text,x.colors,bright,b,bb,bc,anim,phase),i);});}
+function renderClock(force=false){if(current!=='clock'||!$('cp1'))return;let d=dateNow(),t=pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds());if(force||t!==lastTime){lastTime=t;$('clock-time').textContent=t;$('clock-date').textContent=d.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'});$('sync-status').textContent=clock.manual?'● Heure réglée manuellement':(clock.fromBoard?'● Heure de l’ESP32':'● Heure du téléphone');}let p=clockPanels(d),b=clock.border,bc=clock.bc,bb=clock.bb,anim=clock.animation,bright=clock.brightness;if(activeAlarm){let a=activeAlarm.alarm;let text=' '+(a.message||pad(d.getHours())+'H'+pad(d.getMinutes()))+'  ';let i=Math.floor((now()-activeAlarm.start)/a.speed)%(text.length-1);let x={text:text.slice(i,i+2),colors:a.color};p=[x,x];b=a.border;bc=a.bc;bb=a.bb;anim=a.animation;bright=a.brightness;}if(v121Combined()&&clock.mode!=='scroll'&&!activeAlarm)p=[{text:pad(d.getHours()),colors:getV121ClockColor('hours')},{text:pad(d.getMinutes()),colors:getV121ClockColor('minutes')}];let phase=b&&anim!=='fixed'?Math.floor(now()/80):0,key=JSON.stringify([p,b,bc,bb,anim,bright,phase,clock.mode,!!activeAlarm]);if(!force&&key===clockKey)return;clockKey=key;const shared=v121Layout()==='separate'&&(clock.mode!=='split'||!!activeAlarm)&&p12Same();const first=$('cp1').parentElement,second=$('cp2').parentElement;second.hidden=shared;first.parentElement.classList.toggle('shared',shared);first.querySelector('p').textContent=shared?p12.names.join(' / '):p12.names[0];second.querySelector('p').textContent=p12.names[1];(v121Swap()?[p[1],p[0]]:p).forEach((x,i)=>{if(i===0||!shared)$('cp'+(i+1)).innerHTML=p12Panel(display(x.text,x.colors,bright,b,bb,bc,anim,phase),i);});}
 // Alarmes : stockage local, répétitions et priorité au sport
 let alarms=[];try{const a=JSON.parse(localStorage.getItem('acsc-alarms-v06')||'[]');if(Array.isArray(a))alarms=a.filter(x=>x&&typeof x.id==='string'&&typeof x.time==='string'&&Array.isArray(x.days)&&typeof x.message==='string'&&compatible(x.message));}catch(e){}
 let activeAlarm=null,snoozes=[],fired=new Set(),lastMinute='';const days=['Dim','Lun','Mar','Mer','Jeu','Ven','Sam'];
@@ -1705,6 +1705,7 @@ window.ACSCActivityV20=(()=>{
  const api=ACSCTransport, activityPages=['clock','timer','stopwatch','tournament'];
  let boot=null, revision=-1, state=null, stateAt=0, lastEventId=null, queue=Promise.resolve(), error='',pollPending=false;
  let clockConfirmed = false;
+ let pendingClock = 0;
  let syncGeneration = 0;
  let retryClockAt = 0;
  const now=()=>performance.now();
@@ -1715,6 +1716,14 @@ window.ACSCActivityV20=(()=>{
   if(s.event===2&&current==='timer'&&!['zero','show','done'].includes(mt.state))mtFinish();
  }
  function apply(a){if(!a?.state)return;const changedBoot=boot&&boot!==a.boot;if(changedBoot){clockConfirmed=false;revision=-1;lastEventId=null;error='ESP32 redémarré : resynchronise l’heure avant les alarmes et les départs programmés.';}boot=a.boot;if(a.revision<revision)return;revision=a.revision;state=a.state;stateAt=now();handleEvent(state);
+  if (!pendingClock && state.clockSet && state.epoch > 0) {
+   if (!clock.fromBoard || Math.abs(+dateNow()-state.epoch*1000)>1600) {
+    clock.ref=state.epoch*1000;
+    clock.mono=stateAt;
+   }
+   clock.fromBoard=true;
+   clockConfirmed=true;
+  }
   if(current==='clock'&&Array.isArray(state.alarms)){let changed=false;for(const remote of state.alarms){const local=alarms.find(a=>a.id===remote.id);if(local?.enabled&&!remote.enabled){local.enabled=false;changed=true;}}if(changed){try{localStorage.setItem('acsc-alarms-v06',JSON.stringify(alarms));}catch(_){}renderAlarmList();}}
   if(current==='timer'&&(state.activity==='timer'||state.activity==='date')){
    if(state.activity==='date'&&state.targetEpoch>0)mc.target=localInput(state.targetEpoch);
@@ -1745,27 +1754,34 @@ window.ACSCActivityV20=(()=>{
   }
  }
  function send(command,value=''){queue=queue.catch(()=>{}).then(()=>raw(command,value));return queue;}
- async function poll(){if(!api.available||pollPending||document.hidden||!activityPages.includes(current))return;pollPending=true;try {
+ let nextIdlePoll = 0;
+ async function poll(){
+  if(!api.available || pollPending || document.hidden)return;
+  if(!activityPages.includes(current) && now()<nextIdlePoll)return;
+  nextIdlePoll=now()+5000;
+  pollPending=true;try {
    await send('GET_STATE','');
-   if(current==='clock' && !clockConfirmed && now() >= retryClockAt) await sendClock(+dateNow());
+   if(state && !state.clockSet && !pendingClock && now() >= retryClockAt) {await sendClock(Date.now()); if(current==='clock' && clockConfirmed)syncAlarms();}
   } catch(_) { clockConfirmed=false; } finally {pollPending=false;}}
  function sendClock(epochMs=Date.now()) {if(!api.available)return;const epoch=Math.floor(epochMs/1000),offset=-new Date(epochMs).getTimezoneOffset(),transitions=[];let left=epochMs,prev=offset,right=epochMs+5*366*86400000;for(let t=left+86400000;t<=right&&transitions.length<16;t+=86400000){const next=-new Date(t).getTimezoneOffset();if(next===prev)continue;let lo=t-86400000,hi=t;while(hi-lo>1000){const mid=Math.floor((lo+hi)/2);if(-new Date(mid).getTimezoneOffset()===prev)lo=mid;else hi=mid;}const at=Math.ceil(hi/1000),after=-new Date(hi).getTimezoneOffset();transitions.push(`${at},${after}`);prev=after;}const generation = ++syncGeneration;
+  pendingClock=generation;
   clockConfirmed = false;
   retryClockAt = now() + 5000;
   return send('TIME_SYNC',`${epoch},${offset}${transitions.map(x=>'|'+x).join('')}`).then(reply => {
    if(generation!==syncGeneration) return;
-   clockConfirmed = reply?.state?.clockSet === true && Math.abs(reply.state.epoch - Math.floor(+dateNow()/1000)) <= 3;
-  }).catch(()=>{});}
+   clockConfirmed = reply?.state?.clockSet === true && Math.abs(reply.state.epoch - epoch) <= 3;
+   if(clockConfirmed){clock.ref=reply.state.epoch*1000;clock.mono=now();clock.fromBoard=true;}
+  }).catch(()=>{}).finally(()=>{if(pendingClock===generation)pendingClock=0;});}
  function syncAlarms(){if(!api.available||!state?.clockSet)return;const rows=alarms.map(a=>{const [h,m]=a.time.split(':').map(Number),days=a.days.reduce((n,d)=>n|(1<<d),0);return `${a.id}|${h*60+m}|${days}|${a.enabled?1:0}|${Math.round(a.duration)}|${Math.max(1,Math.round(a.snooze||5))}`;});if(alarms.length>64){note('L’ESP32 accepte 64 alarmes ; les autres restent conservées sur le téléphone.');return;}send('ALARMS_SET',rows.join(';')).catch(()=>{});}
  function enter(p){
   if(!api.available)return;
-  if(p==='clock'){sendClock(+dateNow()).then(()=>{if(clockConfirmed)syncAlarms();});return;}
-  send('GET_STATE','').then(a=>{if(!a.state.clockSet)sendClock(Date.now());}).catch(()=>{});
+  poll();
+  if(p==='clock' && state?.clockSet)syncAlarms();
  }
  function tournamentPayload(){const t=tour,c=t.c,mode=c.mode==='count'?0:c.mode==='end'?1:2,chain=c.chain==='auto'?0:c.chain==='semi'?1:2;const plan=tPlan(c);const start=c.scheduled?Math.floor(plan.start/1000):0,end=c.mode==='end'?Math.floor(plan.end/1000):0;const pause=c.mode==='end'&&c.adjust?plan.a:t.p;return [mode,Number.isFinite(t.n)?Math.min(999,t.n):1,Math.round(t.m*1000),Math.max(0,Math.round(pause*1000)),start,end,c.adjust?1:0,chain].join(',');}
  function afterDispatch(mode,command){if(!api.available)return;
   if(mode==='clock'){
-   if(command==='sync'||command==='apply-time')sendClock(+dateNow());
+   if(command==='sync'||(command==='apply-time' && $('manual')?.value))sendClock(+dateNow());
   } else if(mode==='timer'){
    if(command==='mt-toggle'){
     if(mtDate()) {if(!(state?.activity==='date'&&state.phase==='running')){if(!state?.clockSet)sendClock(Date.now());send('DATE_START',String(Math.floor(mtTarget()/1000)));}}
@@ -1790,6 +1806,7 @@ window.ACSCActivityV20=(()=>{
  const baseSwElapsed=swElapsed;swElapsed=function(){if(api.available&&state?.activity==='stopwatch')return state.elapsedMs+(state.phase==='running'?now()-stateAt:0);return baseSwElapsed();};
  const baseTRemaining=tRemaining;tRemaining=function(){if(api.available&&state?.activity==='tournament')return Math.max(0,state.remainingMs-(['match','break','wait'].includes(state.phase)?now()-stateAt:0));return baseTRemaining();};
  const baseOpen=openPage;openPage=function(p){baseOpen(p);if(activityPages.includes(p))enter(p);};
+ if(api.available)poll();
  setInterval(poll,500);window.addEventListener('online',poll);document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll();});
  return Object.freeze({afterDispatch,send,syncClock:sendClock,syncAlarms,enter,get state(){return state;}});
 })();
