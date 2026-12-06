@@ -41,7 +41,7 @@ function buildShot(){$('content').innerHTML=`<div class="control-card"><div id="
 function renderShot(force=false){if(current==='shotclock'&&ACSCTransport.available&&typeof remoteReady!=='undefined'&&!remoteReady){remoteUI();return;}if(['clock','tournament','timer','stopwatch','settings'].includes(current))return;let s=Math.ceil(remaining()/1000),key=JSON.stringify([s,shot.running,shot.blank,shot.color,shot.alarm,shot.test,shot.bb]);if(!force&&key===shotKey)return;shotKey=key;let html=display(shot.blank?'  ':pad(s),shot.color,100,shot.alarm||shot.test,shot.bb);if(v121Combined()&&!shot.blank)html=v121Time(s,shot.color,100,shot.alarm||shot.test,shot.bb);['panel-1','panel-2'].forEach((id,i)=>$(id).innerHTML=p12Panel(html,i));const first=$('panel-1').parentElement,second=$('panel-2').parentElement;second.hidden=p12Same()&&!v121Combined();first.querySelector('p').textContent=p12Same()?p12.names.join(' / '):p12.names[0];second.querySelector('p').textContent=p12.names[1];first.parentElement.classList.toggle('shared',p12Same()&&!v121Combined());if(current!=='shotclock')return;$('shot-display').innerHTML=p12Pair(html)+(shot.blank?`<div class="operator-time">${s} s</div><div class="operator-note">Panneaux masqués — Temps opérateur</div>`:'');$('start').textContent=shot.running?'Ⅱ ARRÊTER':'▶ DÉMARRER';$('start').classList.toggle('running',shot.running);$('shot-status').textContent=shot.alarm?'FIN DE POSSESSION':shot.running?'Chronomètre en cours':shot.test?'Test du contour lumineux':s===0?'Temps écoulé':'Chronomètre arrêté';$('shot-status').classList.toggle('alarm',shot.alarm);$('blank').textContent=shot.blank?'Afficher':'Masquer';$('test').disabled=shot.running||shot.alarm;$('test').textContent=shot.test?'Arrêter le test':'Tester le contour lumineux';}
 // Horloge
 const clock={mode:'scroll',seconds:false,colorMode:'uniform',color:'#22ee55',hours:'#22ee55',minutes:'#22ee55',secColor:'#ff3030',separator:'#ffffff',brightness:100,speed:400,pause:1000,alternate:2000,border:false,bc:'#22ee55',bb:100,animation:'fixed',ref:Date.now(),mono:now(),manual:false};
-const dateNow=()=>new Date(clock.ref+now()-clock.mono);let frames=[],frame=0,next=0,clockKey='',lastTime='';
+const dateNow=()=>new Date(clock.manual ? clock.ref + now() - clock.mono : Date.now());let frames=[],frame=0,next=0,clockKey='',lastTime='';
 function syncClock(){clock.ref=Date.now();clock.mono=now();clock.manual=false;restartClock();}
 function restartClock(){frames=[];frame=0;next=0;clockKey='';lastTime='';renderClock(true);}
 function cc(type){return clock.colorMode==='uniform'?clock.color:clock[type];}
@@ -1675,6 +1675,9 @@ document.addEventListener('DOMContentLoaded',()=>{
 window.ACSCActivityV20=(()=>{
  const api=ACSCTransport, activityPages=['clock','timer','stopwatch','tournament'];
  let boot=null, revision=-1, state=null, stateAt=0, lastEventId=null, queue=Promise.resolve(), error='',pollPending=false;
+ let clockConfirmed = false;
+ let syncGeneration = 0;
+ let retryClockAt = 0;
  const now=()=>performance.now();
  function note(message){error=message||'';const e=page?.querySelector('.simulation-note');if(e)e.textContent=error||(state?'ESP32 maître — activité autonome, signaux simulés dans l’application.':'Synchronisation avec l’ESP32…');}
  function localInput(epoch){const d=new Date(epoch*1000),p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;}
@@ -1682,8 +1685,7 @@ window.ACSCActivityV20=(()=>{
   if(s.event===1&&current==='clock'&&s.alarmIndex>=0){const a=alarms[s.alarmIndex];if(a&&!activeAlarm)startAlarm(a);}
   if(s.event===2&&current==='timer'&&!['zero','show','done'].includes(mt.state))mtFinish();
  }
- function apply(a){if(!a?.state)return;const changedBoot=boot&&boot!==a.boot;if(changedBoot){revision=-1;lastEventId=null;error='ESP32 redémarré : resynchronise l’heure avant les alarmes et les départs programmés.';}boot=a.boot;if(a.revision<revision)return;revision=a.revision;state=a.state;stateAt=now();handleEvent(state);
-  if(state.clockSet&&state.epoch>0&&current==='clock'){const estimate=clock.ref+(now()-clock.mono);if(!clock.ref||Math.abs(state.epoch*1000-estimate)>1600){clock.ref=state.epoch*1000;clock.mono=now();clock.manual=false;restartClock();}}
+ function apply(a){if(!a?.state)return;const changedBoot=boot&&boot!==a.boot;if(changedBoot){clockConfirmed=false;revision=-1;lastEventId=null;error='ESP32 redémarré : resynchronise l’heure avant les alarmes et les départs programmés.';}boot=a.boot;if(a.revision<revision)return;revision=a.revision;state=a.state;stateAt=now();handleEvent(state);
   if(current==='clock'&&Array.isArray(state.alarms)){let changed=false;for(const remote of state.alarms){const local=alarms.find(a=>a.id===remote.id);if(local?.enabled&&!remote.enabled){local.enabled=false;changed=true;}}if(changed){try{localStorage.setItem('acsc-alarms-v06',JSON.stringify(alarms));}catch(_){}renderAlarmList();}}
   if(current==='timer'&&(state.activity==='timer'||state.activity==='date')){
    if(state.activity==='date'&&state.targetEpoch>0)mc.target=localInput(state.targetEpoch);
@@ -1714,30 +1716,42 @@ window.ACSCActivityV20=(()=>{
   }
  }
  function send(command,value=''){queue=queue.catch(()=>{}).then(()=>raw(command,value));return queue;}
- async function poll(){if(!api.available||pollPending||document.hidden||!activityPages.includes(current))return;pollPending=true;try{await send('GET_STATE','');}catch(_){}finally{pollPending=false;}}
- function syncClock(epochMs=Date.now()) {if(!api.available)return;const epoch=Math.floor(epochMs/1000),offset=-new Date(epochMs).getTimezoneOffset(),transitions=[];let left=epochMs,prev=offset,right=epochMs+5*366*86400000;for(let t=left+86400000;t<=right&&transitions.length<16;t+=86400000){const next=-new Date(t).getTimezoneOffset();if(next===prev)continue;let lo=t-86400000,hi=t;while(hi-lo>1000){const mid=Math.floor((lo+hi)/2);if(-new Date(mid).getTimezoneOffset()===prev)lo=mid;else hi=mid;}const at=Math.ceil(hi/1000),after=-new Date(hi).getTimezoneOffset();transitions.push(`${at},${after}`);prev=after;}send('TIME_SYNC',`${epoch},${offset}${transitions.map(x=>'|'+x).join('')}`).catch(()=>{});}
+ async function poll(){if(!api.available||pollPending||document.hidden||!activityPages.includes(current))return;pollPending=true;try {
+   await send('GET_STATE','');
+   if(current==='clock' && !clockConfirmed && now() >= retryClockAt) await sendClock(+dateNow());
+  } catch(_) { clockConfirmed=false; } finally {pollPending=false;}}
+ function sendClock(epochMs=Date.now()) {if(!api.available)return;const epoch=Math.floor(epochMs/1000),offset=-new Date(epochMs).getTimezoneOffset(),transitions=[];let left=epochMs,prev=offset,right=epochMs+5*366*86400000;for(let t=left+86400000;t<=right&&transitions.length<16;t+=86400000){const next=-new Date(t).getTimezoneOffset();if(next===prev)continue;let lo=t-86400000,hi=t;while(hi-lo>1000){const mid=Math.floor((lo+hi)/2);if(-new Date(mid).getTimezoneOffset()===prev)lo=mid;else hi=mid;}const at=Math.ceil(hi/1000),after=-new Date(hi).getTimezoneOffset();transitions.push(`${at},${after}`);prev=after;}const generation = ++syncGeneration;
+  clockConfirmed = false;
+  retryClockAt = now() + 5000;
+  return send('TIME_SYNC',`${epoch},${offset}${transitions.map(x=>'|'+x).join('')}`).then(reply => {
+   if(generation!==syncGeneration) return;
+   clockConfirmed = reply?.state?.clockSet === true && Math.abs(reply.state.epoch - Math.floor(+dateNow()/1000)) <= 3;
+  }).catch(()=>{});}
  function syncAlarms(){if(!api.available||!state?.clockSet)return;const rows=alarms.map(a=>{const [h,m]=a.time.split(':').map(Number),days=a.days.reduce((n,d)=>n|(1<<d),0);return `${a.id}|${h*60+m}|${days}|${a.enabled?1:0}|${Math.round(a.duration)}|${Math.max(1,Math.round(a.snooze||5))}`;});if(alarms.length>64){note('L’ESP32 accepte 64 alarmes ; les autres restent conservées sur le téléphone.');return;}send('ALARMS_SET',rows.join(';')).catch(()=>{});}
- function enter(p){if(!api.available)return;send('GET_STATE','').then(a=>{if(p==='clock'||!a.state.clockSet)syncClock(Date.now());if(p==='clock')syncAlarms();}).catch(()=>{});}
+ function enter(p){
+  if(!api.available)return;
+  if(p==='clock'){sendClock(+dateNow()).then(()=>{if(clockConfirmed)syncAlarms();});return;}
+  send('GET_STATE','').then(a=>{if(!a.state.clockSet)sendClock(Date.now());}).catch(()=>{});
+ }
  function tournamentPayload(){const t=tour,c=t.c,mode=c.mode==='count'?0:c.mode==='end'?1:2,chain=c.chain==='auto'?0:c.chain==='semi'?1:2;const plan=tPlan(c);const start=c.scheduled?Math.floor(plan.start/1000):0,end=c.mode==='end'?Math.floor(plan.end/1000):0;const pause=c.mode==='end'&&c.adjust?plan.a:t.p;return [mode,Number.isFinite(t.n)?Math.min(999,t.n):1,Math.round(t.m*1000),Math.max(0,Math.round(pause*1000)),start,end,c.adjust?1:0,chain].join(',');}
  function afterDispatch(mode,command){if(!api.available)return;
   if(mode==='clock'){
-   if(command==='apply-time')syncClock(clock.ref);
+   if(command==='sync'||command==='apply-time')sendClock(+dateNow());
   } else if(mode==='timer'){
    if(command==='mt-toggle'){
-    if(mtDate()) {if(!(state?.activity==='date'&&state.phase==='running')){if(!state?.clockSet)syncClock(Date.now());send('DATE_START',String(Math.floor(mtTarget()/1000)));}}
+    if(mtDate()) {if(!(state?.activity==='date'&&state.phase==='running')){if(!state?.clockSet)sendClock(Date.now());send('DATE_START',String(Math.floor(mtTarget()/1000)));}}
     else if(mt.state==='paused')send('PAUSE');else if(mt.state==='running'&&state?.phase==='paused')send('RESUME');else if(mt.state==='running'&&state?.phase==='running')send('PAUSE');else send('TIMER_START',String(Math.round(mc.duration*1000)));
    }
   } else if(mode==='stopwatch'){
    if(command==='sw-toggle')send(sw.state==='paused'?'STOPWATCH_PAUSE':'STOPWATCH_START');
   } else if(mode==='tournament'){
-   if(command==='t-launch'&&tour){if((tour.c.scheduled||tour.c.mode==='end')&&!state?.clockSet)syncClock(Date.now());send('TOUR_START',tournamentPayload());}
+   if(command==='t-launch'&&tour){if((tour.c.scheduled||tour.c.mode==='end')&&!state?.clockSet)sendClock(Date.now());send('TOUR_START',tournamentPayload());}
    else if(command==='t-toggle')send('TOUR_TOGGLE');
    else if(command==='t-next')send('TOUR_ADVANCE');
    else if(command==='t-apply'&&tour)send('TOUR_CONFIG',`${Math.round(tour.m*1000)},${Math.round(tour.p*1000)},${tour.c.adjust?1:0},${Number.isFinite(tour.n)?Math.min(999,tour.n):65535}`);
    else if(command.startsWith('t-d')){const i=Number(command.slice(3)),d=[-60,-10,-1,1,10,60][i];if(Number.isFinite(d))send('TOUR_ADJUST',String(d*1000));}
   }
  }
- const baseSyncClock=syncClock;syncClock=function(){baseSyncClock();window.ACSCActivityV20?.syncClock(clock.ref);};
  const baseSaveAlarms=saveAlarms;saveAlarms=function(){baseSaveAlarms();window.ACSCActivityV20?.syncAlarms();};
  const baseStopAlarm=stopAlarm;stopAlarm=function(snooze){const remoteActive=current==='clock'&&!!activeAlarm;baseStopAlarm(snooze);if(remoteActive)send(snooze?'ALARM_SNOOZE':'ALARM_STOP').catch(()=>{});};
  const baseMtReset=mtReset;mtReset=function(){baseMtReset();if(state?.activity==='timer'||state?.activity==='date')send('TIMER_RESET').catch(()=>{});};
@@ -1748,5 +1762,5 @@ window.ACSCActivityV20=(()=>{
  const baseTRemaining=tRemaining;tRemaining=function(){if(api.available&&state?.activity==='tournament')return Math.max(0,state.remainingMs-(['match','break','wait'].includes(state.phase)?now()-stateAt:0));return baseTRemaining();};
  const baseOpen=openPage;openPage=function(p){baseOpen(p);if(activityPages.includes(p))enter(p);};
  setInterval(poll,500);window.addEventListener('online',poll);document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll();});
- return Object.freeze({afterDispatch,send,syncClock,syncAlarms,enter,get state(){return state;}});
+ return Object.freeze({afterDispatch,send,syncClock:sendClock,syncAlarms,enter,get state(){return state;}});
 })();
