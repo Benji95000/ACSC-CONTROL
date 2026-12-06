@@ -13,7 +13,7 @@ function display(text,colors='#ff3030',brightness=100,border=false,bb=100,bc='#f
 let digits=[...text].map((c,j)=>`<g transform="translate(${5+j*74},6)">${polygons.map((p,i)=>`<polygon points="${p}" fill="#191919"/>${(masks[c]||0)&1<<i?`<polygon points="${p}" fill="${Array.isArray(colors)?colors[j]:colors}" opacity="${brightness/100}"/>`:''}`).join('')}</g>`).join('');return `<svg viewBox="0 0 160 160" style="width:100%;max-width:300px;display:block;margin:auto" role="img" aria-label="${esc(text)}"><rect x="2" y="2" width="156" height="156" rx="5" fill="#202022" stroke="#454545"/><rect x="17" y="17" width="126" height="126" rx="2" fill="#030303"/>${leds}<g transform="translate(20,30) scale(.82)">${digits}</g></svg>`;}
 const home=$('home-page'),sim=document.querySelector('.simulator'),page=document.createElement('main');page.hidden=true;home.after(page);let current='home';
 function openPage(p){current=p;home.hidden=true;page.hidden=false;sim.hidden=true;page.innerHTML=`<button class="back-button" id="back">← Retour à l'accueil</button><h2>${modes[p]}</h2><div id="content"></div>`;$('back').onclick=goHome;if(p==='shotclock')buildShot();else if(p==='clock')buildClock();else if(p==='tournament')buildTournament();else if(p==='timer')buildTimer();else if(p==='stopwatch')buildStopwatch();else if(p==='training')trMenu();else if(p==='show')buildShow();else if(p==='settings')buildSettings();else $('content').textContent='Mode en cours de développement';window.scrollTo(0,0);}
-function goHome(){if(current==='settings')trSilence();if(current==='show'){if(showRun&&!confirm('Arrêter le spectacle ?'))return;showStop();}if(current==='training'&&!trLeave())return;if(current==='stopwatch'){if(sw.state==='running'&&!confirm('Arrêter le chronomètre et revenir à l’accueil ?'))return;swReset();}if(current==='timer'){if(mtBusy()&&!confirm('Arrêter le minuteur et revenir à l’accueil ?'))return;mtReset();}if(current==='tournament'&&tour){if(!confirm('Arrêter le tournoi et revenir à l’accueil ?'))return;endTournament();}if(current==='shotclock'&&ACSCTransport.available){if(shot.running&&!confirm('Revenir à l’accueil ? Le chronomètre ESP32 continuera.'))return;}else if(current==='shotclock'){if(shot.running&&!confirm('Arrêter le chronomètre et revenir à l’accueil ?'))return;stopShot();if(shot.alarm)shot.ms=24000;cancelEnd();cancelTest();stopHorn();}if(current==='clock')stopAlarm(false);current='home';page.hidden=true;home.hidden=false;sim.hidden=true;renderShot(true);window.scrollTo(0,0);}
+function goHome(){if(current==='settings')trSilence();if(current==='show'){if(showRun&&!confirm('Arrêter le spectacle ?'))return;showStop();}if(current==='training'&&!trLeave())return;if(current==='stopwatch'){if(sw.state==='running'&&!confirm('Arrêter le chronomètre et revenir à l’accueil ?'))return;swReset();}if(current==='timer'){mtHome();return;}if(current==='tournament'&&tour){if(!confirm('Arrêter le tournoi et revenir à l’accueil ?'))return;endTournament();}if(current==='shotclock'&&ACSCTransport.available){if(shot.running&&!confirm('Revenir à l’accueil ? Le décompte des 24 secondes continuera.'))return;}else if(current==='shotclock'){if(shot.running&&!confirm('Arrêter le chronomètre et revenir à l’accueil ?'))return;stopShot();if(shot.alarm)shot.ms=24000;cancelEnd();cancelTest();stopHorn();}if(current==='clock')stopAlarm(false);current='home';page.hidden=true;home.hidden=false;sim.hidden=true;renderShot(true);window.scrollTo(0,0);}
 document.querySelectorAll('.menu-button').forEach(b=>b.onclick=()=>openPage(b.dataset.page));
 let audio=null,osc=[],gain=null,filter=null,hornTimer=null,hornPlaying=false;
 function prepareAudio(){try{const A=window.AudioContext||window.webkitAudioContext;if(!A)return;audio=audio||new A();if(audio.state==='suspended')audio.resume().catch(()=>{});}catch(e){}}
@@ -51,7 +51,7 @@ ACSCController.bind($('sync'), current, 'sync', ()=>{prepareAudio();syncClock();
 function clockOptions(){$('uniform').hidden=clock.colorMode!=='uniform';$('custom').hidden=clock.colorMode!=='custom';$('scroll-options').hidden=clock.mode!=='scroll';$('alternate-options').hidden=clock.mode!=='alternate';$('border-options').hidden=!clock.border;$('seconds').disabled=clock.mode==='split';$('split-note').hidden=clock.mode!=='split';}
 function makeFrames(parts){let a=[];parts.forEach(([s,c])=>[...s].forEach(ch=>a.push([ch,c])));return a.slice(0,-1).map((x,i)=>({text:x[0]+a[i+1][0],colors:[x[1],a[i+1][1]]}));}
 function clockPanels(d){let h=pad(d.getHours()),m=pad(d.getMinutes()),s=pad(d.getSeconds());let p=[{text:h,colors:cc('hours')},{text:m,colors:cc('minutes')}];if(clock.mode==='split')return p;if(clock.mode==='alternate'){if(clock.seconds)p.push({text:s,colors:cc('secColor')});let x=p[Math.floor(now()/clock.alternate)%p.length];return [x,x];}if(!frames.length||now()>=next&&frame===frames.length-1){frames=makeFrames([[' ',cc('separator')],[h,cc('hours')],['H',cc('separator')],[m,cc('minutes')],...(clock.seconds?[[' ',cc('separator')],[s,cc('secColor')],['S',cc('separator')]]:[]),['  ',cc('separator')]]);frame=0;next=now()+clock.speed;}else if(now()>=next){frame++;next=now()+clock.speed+(frame===frames.length-1?clock.pause:0);}return [frames[frame],frames[frame]];}
-function renderClock(force=false){if(current!=='clock'||!$('cp1'))return;if(ACSCTransport.available&&!clockReady){clockRemoteUI();return;}let d=dateNow(),t=pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds());if(force||t!==lastTime){lastTime=t;$('clock-time').textContent=t;$('clock-date').textContent=d.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'});$('sync-status').textContent=ACSCTransport.available?(clock.manual?'● Heure ESP32 — réglage manuel':'● Heure ESP32 synchronisée'):clock.manual?'● Heure réglée manuellement':'● Heure synchronisée avec cet appareil';}let p=clockPanels(d),b=clock.border,bc=clock.bc,bb=clock.bb,anim=clock.animation,bright=clock.brightness;if(activeAlarm){let a=activeAlarm.alarm;let text=' '+(a.message||pad(d.getHours())+'H'+pad(d.getMinutes()))+'  ';let i=Math.floor((now()-activeAlarm.start)/a.speed)%(text.length-1);let x={text:text.slice(i,i+2),colors:a.color};p=[x,x];b=a.border;bc=a.bc;bb=a.bb;anim=a.animation;bright=a.brightness;}if(v121Combined()&&!activeAlarm)p=[{text:pad(d.getHours()),colors:getV121ClockColor('hours')},{text:pad(d.getMinutes()),colors:getV121ClockColor('minutes')}];let phase=b&&anim!=='fixed'?Math.floor(now()/80):0,key=JSON.stringify([p,b,bc,bb,anim,bright,phase,clock.mode,!!activeAlarm]);if(!force&&key===clockKey)return;clockKey=key;const shared=!v121Combined()&&(clock.mode!=='split'||!!activeAlarm)&&p12Same();const first=$('cp1').parentElement,second=$('cp2').parentElement;second.hidden=shared;first.parentElement.classList.toggle('shared',shared);first.querySelector('p').textContent=shared?p12.names.join(' / '):p12.names[0];second.querySelector('p').textContent=p12.names[1];(v121Swap()?[p[1],p[0]]:p).forEach((x,i)=>{if(i===0||!shared)$('cp'+(i+1)).innerHTML=p12Panel(display(x.text,x.colors,bright,b,bb,bc,anim,phase),i);});}
+function renderClock(force=false){if(current!=='clock'||!$('cp1'))return;if(ACSCTransport.available&&!clockReady){clockRemoteUI();return;}let d=dateNow(),t=pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds());if(force||t!==lastTime){lastTime=t;$('clock-time').textContent=t;$('clock-date').textContent=d.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'});$('sync-status').textContent=ACSCTransport.available?(clock.manual?'● Heure des panneaux — réglage manuel':'● Heure des panneaux synchronisée'):clock.manual?'● Heure réglée manuellement':'● Heure synchronisée avec cet appareil';}let p=clockPanels(d),b=clock.border,bc=clock.bc,bb=clock.bb,anim=clock.animation,bright=clock.brightness;if(activeAlarm){let a=activeAlarm.alarm;let text=' '+(a.message||pad(d.getHours())+'H'+pad(d.getMinutes()))+'  ';let i=Math.floor((now()-activeAlarm.start)/a.speed)%(text.length-1);let x={text:text.slice(i,i+2),colors:a.color};p=[x,x];b=a.border;bc=a.bc;bb=a.bb;anim=a.animation;bright=a.brightness;}if(v121Combined()&&!activeAlarm)p=[{text:pad(d.getHours()),colors:getV121ClockColor('hours')},{text:pad(d.getMinutes()),colors:getV121ClockColor('minutes')}];let phase=b&&anim!=='fixed'?Math.floor(now()/80):0,key=JSON.stringify([p,b,bc,bb,anim,bright,phase,clock.mode,!!activeAlarm]);if(!force&&key===clockKey)return;clockKey=key;const shared=!v121Combined()&&(clock.mode!=='split'||!!activeAlarm)&&p12Same();const first=$('cp1').parentElement,second=$('cp2').parentElement;second.hidden=shared;first.parentElement.classList.toggle('shared',shared);first.querySelector('p').textContent=shared?p12.names.join(' / '):p12.names[0];second.querySelector('p').textContent=p12.names[1];(v121Swap()?[p[1],p[0]]:p).forEach((x,i)=>{if(i===0||!shared)$('cp'+(i+1)).innerHTML=p12Panel(display(x.text,x.colors,bright,b,bb,bc,anim,phase),i);});}
 // Alarmes : stockage local, répétitions et priorité au sport
 let alarms=[];try{const a=JSON.parse(localStorage.getItem('acsc-alarms-v06')||'[]');if(Array.isArray(a))alarms=a.filter(x=>x&&typeof x.id==='string'&&typeof x.time==='string'&&Array.isArray(x.days)&&typeof x.message==='string'&&compatible(x.message));}catch(e){}
 let activeAlarm=null,snoozes=[],fired=new Set(),lastMinute='';const days=['Dim','Lun','Mar','Mer','Jeu','Ven','Sam'];
@@ -177,12 +177,12 @@ function mtFormat(s){s=Math.max(0,Math.ceil(s));return (s>=86400?Math.floor(s/86
 function mtReset(){stopHorn();mt.state='ready';mt.ms=mc.duration*1000;mt.blank=false;mt.key='';if(current==='timer')mtRender();}
 function mtSet(s){if(!Number.isFinite(s)||s<1||s>maxTimer)return false;if(!mtCanReplace())return false;mc.kind='duration';mc.duration=Math.round(s);mtSave();mtReset();mtFields();return true;}
 function mtFields(){if(!$('mt-h'))return;let s=mc.duration;$('mt-h').value=Math.floor(s/3600);$('mt-m').value=Math.floor(s/60)%60;$('mt-s').value=s%60;}
-function mtFinish(){mt.ms=0;mt.state='zero';mt.blank=false;mt.zeroUntil=now()+mc.zero*1000;mt.slot=-1;if(mc.autoHorn)playHorn(mc.hornDuration*1000);mtRender();}
+function mtFinish(){mt.ms=0;mt.state='zero';mt.blank=false;mt.zeroUntil=now()+mc.zero*1000;mt.slot=-1;if(mc.autoHorn&&(current==='timer'||current==='home'))playHorn(mc.hornDuration*1000);mtRender();}
 function mtToggle(){prepareAudio();if(mtDate()){if(mt.state==='running'){mtReset();return;}if(!(mtTarget()>Date.now())){alert('Choisis une date future.');return;}stopHorn();mt.state='running';mt.blank=false;mtRender();return;}if(mt.state==='running'){mt.ms=mtRemaining();mt.state='paused';}else{stopHorn();if(!['ready','paused'].includes(mt.state))mt.ms=mc.duration*1000;if(mt.ms<=0)mt.ms=mc.duration*1000;mt.state='running';mt.deadline=now()+mt.ms;mt.blank=false;}mtRender();}
 function buildTimer(){let c=mc;$('content').innerHTML=`<div class="control-card"><p id="mt-status" class="timer-status"></p><div id="mt-time" class="clock-time"></div><div id="mt-panel" class="control-display"></div><p class="simulation-note">Panneaux 1 et 2 synchronisés</p>${btn('mt-toggle','▶ DÉMARRER','start-button')}<div class="control-grid">${btn('mt-reset','RESET')}${btn('mt-stop','Arrêter')}${btn('mt-blank','Masquer')}${btn('horn','🔊 Klaxon')}${btn('mt-stop-show','Arrêter les animations')}</div><div id="mt-config" class="control-options"><label class="field-label">Type de minuteur</label><select class="field-input" id="mt-kind"><option value="duration">Durée classique</option><option value="date">Date et heure cible</option></select><div id="mt-date-config"><label class="field-label" for="mt-target">Date et heure cible</label><input class="field-input" type="datetime-local" id="mt-target" step="1" value="${esc(c.target)}"></div><div id="mt-duration-config"><p>Durées rapides</p><div class="control-grid" style="margin:12px 0">${c.presets.map((s,i)=>btn('mt-preset-'+i,mtFormat(s))).join('')}</div><p>Durée personnalisée</p><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px"><div>${tn('mt-h','Heures',0,0,99)}</div><div>${tn('mt-m','Minutes',0,0,59)}</div><div>${tn('mt-s','Secondes',0,0,59)}</div></div>${btn('mt-apply','Appliquer la durée','full-button')}<p id="mt-error" class="validation-error" role="alert"></p></div>${btn('mt-new','Nouveau minuteur')}${btn('mt-save','Enregistrer / modifier')}${btn('mt-save-copy','Enregistrer une copie')}<h3>Mes minuteurs enregistrés</h3><div id="mt-list"></div></div>${details('⚙ Réglages avancés',color('mt-violet','Jours',c.violet)+color('mt-blue','Heures',c.blue)+color('mt-green','Minutes',c.green)+color('mt-red','Dernière minute',c.red)+color('mt-orange','Interruption',c.orange)+slider('mt-brightness','Luminosité des chiffres',c.brightness,5,100,5,' %')+slider('mt-bb','Luminosité du contour',c.bb,0,100,5,' %')+select('mt-effect','Effet lumineux des chiffres',teffects,c.effect)+select('mt-lastEffect','Effet dernière minute',teffects,c.lastEffect)+slider('mt-speed','Vitesse de l’effet',c.speed,1,10,1,'')+slider('mt-intensity','Intensité de l’effet',c.intensity,0,100,5,' %')+check('mt-autoHorn','Klaxon automatique',c.autoHorn)+slider('mt-hornDuration','Durée du klaxon',c.hornDuration,.1,10,.1,' s')+check('mt-endBorder','Contour rouge à zéro',c.endBorder)+slider('mt-zero','Maintien du 00',c.zero,1,60,1,' s')+slider('mt-animDuration','Durée de chaque animation',c.animDuration,2,30,1,' s')+details('Personnaliser les durées rapides',c.presets.map((s,i)=>tn('mt-fav-'+i,'Durée '+(i+1)+' (secondes)',s,1,maxTimer)).join('')+btn('mt-save-fav','Enregistrer les durées rapides','full-button')+'<p id="mt-fav-error" class="validation-error"></p>'))}<p class="simulation-note">Mode simulation — Aucun matériel connecté.</p></div>`;
 mtFields();$('mt-kind').value=mc.kind;$('mt-kind').onchange=e=>{mc.kind=e.target.value;mtSave();mtReset();};$('mt-target').onchange=e=>{mc.target=e.target.value;mtSave();mtReset();};$('mt-new').onclick=()=>{if(!mtCanReplace())return;mtSelected=null;mc=JSON.parse(JSON.stringify(md));mtSave();mtReset();buildTimer();};$('mt-save').onclick=()=>mtStore(mc,mtSelected,mtFav.find(f=>f.id===mtSelected)?.name);$('mt-save-copy').onclick=()=>mtStore(mc,null,(mtFav.find(f=>f.id===mtSelected)?.name||'Minuteur')+' copie');mtList();ACSCController.bind($('mt-toggle'), current, 'mt-toggle', mtToggle);ACSCController.bind($('mt-reset'), current, 'mt-reset', mtReset);ACSCController.bind($('mt-stop'), current, 'mt-stop', mtReset);ACSCController.bind($('mt-blank'), current, 'mt-blank', ()=>{mt.blank=!mt.blank;mtRender();});ACSCController.bind($('horn'), current, 'horn', ()=>hornPlaying?stopHorn():playHorn(mc.hornDuration*1000));ACSCController.bind($('mt-stop-show'), current, 'mt-stop-show', ()=>{stopHorn();mt.state='done';mt.blank=true;mtRender();});c.presets.forEach((s,i)=>$('mt-preset-'+i).onclick=()=>mtSet(mc.presets[i]));$('mt-apply').onclick=()=>{let fields=['mt-h','mt-m','mt-s'].map(id=>$(id));if(fields.some(el=>!el.value||!el.checkValidity())||!mtSet(+fields[0].value*3600+ +fields[1].value*60+ +fields[2].value)){$('mt-error').textContent='Saisis une durée valide supérieure à zéro.';return;}$('mt-error').textContent='';};$('mt-save-fav').onclick=()=>{let fields=mc.presets.map((_,i)=>$('mt-fav-'+i));if(fields.some(el=>!el.value||!el.checkValidity())){$('mt-fav-error').textContent='Durées invalides.';return;}mc.presets=fields.map(el=>+el.value);mtSave();mc.presets.forEach((s,i)=>$('mt-preset-'+i).textContent=mtFormat(s));$('mt-fav-error').textContent='';};for(const k of ['violet','blue','green','red','orange','brightness','bb','effect','lastEffect','speed','intensity','autoHorn','hornDuration','endBorder','zero','animDuration']){$('mt-'+k).oninput=e=>{let el=e.target;mc[k]=el.type==='checkbox'?el.checked:el.type==='range'?+el.value:el.value;let label=$('mt-'+k+'-value');if(label)label.textContent=el.value+(['brightness','bb','intensity'].includes(k)?' %':['hornDuration','zero','animDuration'].includes(k)?' s':'');mtSave();mtRender();};}mt.key='';mtRender();hornButton();}
-function mtRender(){if(current!=='timer'||!$('mt-panel'))return;let c=mc,s=Math.ceil(mtRemaining()/1000),state=mt.state,paused=state==='paused',ended=['zero','show','done'].includes(state),col=paused?c.orange:ended||s<=60?c.red:s>=86400?c.violet:s>=3600?c.blue:c.green;let units=s>=86400?Math.floor(s/86400):s>=3600?Math.floor(s/3600):s>60?Math.ceil(s/60):s;let str=String(units);let digits=str.length>2?('  '+str+'  ').slice(Math.floor(now()/500)%(str.length+3),Math.floor(now()/500)%(str.length+3)+2):pad(units);let border=paused||state==='zero'&&c.endBorder,bright=state==='running'?tBrightness(s<=60?c.lastEffect:c.effect,c):c.brightness;let html;if(mt.blank)html=display('  ',col);else if(state==='show'){let at=now()-mt.showStart,slot=Math.floor(at/(c.animDuration*1000));if(slot!==mt.slot){mt.slot=slot;mt.choice=rgbNext();}html=rgbDisplay(c,Math.floor((at%(c.animDuration*1000))/50)*50,mt.choice);}else html=display(digits,col,bright,border,c.bb,col);if(v121Combined()&&!mt.blank&&state!=='show'&&s<86400)html=s>=3600?display(pad(Math.floor(s/3600)),col,bright,border,c.bb,col)+'<!--v121split-->'+display(pad(Math.floor(s/60)%60),col,bright,border,c.bb,col):v121Time(s,col,bright,border,c.bb,col);if(html!==mt.key){mt.key=html;$('mt-panel').innerHTML=p12Pair(html);}$('mt-time').textContent=mtFormat(s);$('mt-time').style.color=col;$('mt-status').textContent=({ready:'Prêt',running:'Minuteur en cours',paused:'INTERROMPU',zero:'MINUTEUR TERMINÉ',show:'MINUTEUR TERMINÉ — Spectacle RGB',done:'MINUTEUR TERMINÉ'})[state]+(s>=86400?' — jours':s>=3600?' — heures':s>60?' — minutes':' — secondes');$('mt-toggle').textContent=state==='running'?'Ⅱ PAUSE':paused?'▶ REPRENDRE':ended?'▶ NOUVEAU MINUTEUR':'▶ DÉMARRER';if(mtDate())$('mt-toggle').textContent=state==='running'?'■ ARRÊTER':'▶ DÉMARRER';$('mt-toggle').classList.toggle('running',state==='running');$('mt-date-config').hidden=!mtDate();$('mt-duration-config').hidden=mtDate();$('mt-reset').hidden=mtDate();$('mt-stop').hidden=mtDate()||!['running','paused'].includes(state);$('mt-config').hidden=['running','paused'].includes(state);$('mt-stop-show').hidden=!['zero','show'].includes(state);$('mt-blank').textContent=mt.blank?'Afficher':'Masquer';}
-function mtTick(){if(current!=='timer')return;if(mt.state==='running'&&mtRemaining()<=0)mtFinish();if(mt.state==='zero'&&now()>=mt.zeroUntil){mt.state='show';mt.showStart=now();mt.slot=-1;}mtRender();}
+function mtRender(){if(current!=='timer'||!$('mt-panel'))return;let c=mc,s=Math.ceil(mtRemaining()/1000),state=mt.state,paused=state==='paused',ended=['zero','show','done'].includes(state),col=paused?c.orange:ended||s<=60?c.red:s>=86400?c.violet:s>=3600?c.blue:c.green;let units=s>=86400?Math.floor(s/86400):s>=3600?Math.floor(s/3600):s>60?Math.ceil(s/60):s;let str=String(units);let digits=str.length>2?('  '+str+'  ').slice(Math.floor(now()/500)%(str.length+3),Math.floor(now()/500)%(str.length+3)+2):pad(units);let border=paused||state==='zero'&&c.endBorder,bright=state==='running'?tBrightness(s<=60?c.lastEffect:c.effect,c):c.brightness;let html;if(mt.blank)html=display('  ',col);else if(state==='show'){let at=now()-mt.showStart,slot=Math.floor(at/(c.animDuration*1000));if(slot!==mt.slot){mt.slot=slot;mt.choice=ACSCTransport.available?timerAnimation(timerSnapshot?.seed||0,slot):rgbNext();}html=rgbDisplay(c,Math.floor((at%(c.animDuration*1000))/50)*50,mt.choice);}else html=display(digits,col,bright,border,c.bb,col);if(v121Combined()&&!mt.blank&&state!=='show'&&s<86400)html=s>=3600?display(pad(Math.floor(s/3600)),col,bright,border,c.bb,col)+'<!--v121split-->'+display(pad(Math.floor(s/60)%60),col,bright,border,c.bb,col):v121Time(s,col,bright,border,c.bb,col);if(html!==mt.key){mt.key=html;$('mt-panel').innerHTML=p12Pair(html);}$('mt-time').textContent=mtFormat(s);$('mt-time').style.color=col;$('mt-status').textContent=({ready:'Prêt',running:'Minuteur en cours',paused:'INTERROMPU',zero:'MINUTEUR TERMINÉ',show:'MINUTEUR TERMINÉ — Spectacle RGB',done:'MINUTEUR TERMINÉ'})[state]+(s>=86400?' — jours':s>=3600?' — heures':s>60?' — minutes':' — secondes');$('mt-toggle').textContent=state==='running'?'Ⅱ PAUSE':paused?'▶ REPRENDRE':ended?'▶ NOUVEAU MINUTEUR':'▶ DÉMARRER';if(mtDate())$('mt-toggle').textContent=state==='running'?'■ ARRÊTER':'▶ DÉMARRER';$('mt-toggle').classList.toggle('running',state==='running');$('mt-date-config').hidden=!mtDate();$('mt-duration-config').hidden=mtDate();$('mt-reset').hidden=mtDate();$('mt-stop').hidden=mtDate()||!['running','paused'].includes(state);$('mt-config').hidden=['running','paused'].includes(state);$('mt-stop-show').hidden=!['zero','show'].includes(state);$('mt-blank').textContent=mt.blank?'Afficher':'Masquer';}
+function mtTick(){if(ACSCTransport.available){if(current==='timer')mtRender();return;}if(mt.state==='running'&&mtRemaining()<=0)mtFinish();if(mt.state==='zero'&&now()>=mt.zeroUntil){mt.state='show';mt.showStart=now();mt.slot=-1;}mtRender();}
 ACSCSimulation.schedule(mtTick,50);
 
 // V0.9 — Chronomètre
@@ -1571,17 +1571,17 @@ ACSCController.registerSimulation({START:()=>{if(!shot.running)toggleShot();},PA
 // V0.17.1 : lectures passives, commandes prioritaires et son local.
 let remoteBoot=null, remoteRevision=-1, remoteAlarmEvent=null, remoteUncertain=null, remoteNext=0, remoteNotice='';
 let remoteBusy=false, remoteReady=false, remoteError='', remotePending=null, remoteTask=null;
-let remoteFailures=0, remoteEpoch=0;
+let remoteFailures=0, remoteEpoch=0, remoteTimerOwns=false;
 function remoteUI(){
  if(current!=='shotclock'||!ACSCTransport.available)return;
  const note=page.querySelector('.simulation-note');
- const message=remoteError||remoteNotice||(remoteReady?'Chronomètre ESP32 — sorties physiques non branchées':'Synchronisation ESP32…');
+ const message=remoteError||remoteNotice||(remoteReady?'Décompte autonome — restitution simulée':'Synchronisation avec les panneaux…');
  if(note.textContent!==message)note.textContent=message;
  for(const id of ['start','r24','r14','minus','plus','blank','horn','auto-start','shot-horn-duration','auto-horn']){
-  const e=$(id),disabled=remoteBusy||!remoteReady;if(e.disabled!==disabled)e.disabled=disabled;
+  const e=$(id),disabled=remoteBusy||!remoteReady||(remoteTimerOwns&&['start','r24','r14','minus','plus','blank','horn'].includes(id));if(e.disabled!==disabled)e.disabled=disabled;
  }
  $('test').disabled=true;
- if(!remoteReady){$('shot-display').textContent='--';$('shot-status').textContent='État ESP32 indisponible';}
+ if(!remoteReady){$('shot-display').textContent='--';$('shot-status').textContent='État des panneaux indisponible';}
 }
 async function remoteCommand(cmd,value=''){
  const passive=cmd==='GET_STATE';
@@ -1596,7 +1596,7 @@ async function remoteCommand(cmd,value=''){
   const id=ACSCNewId(), expectedBoot=remoteBoot, epoch=remoteEpoch;
   let a;
   try{a=await ACSCTransport.execute(cmd,value,expectedBoot,id);}catch(e){if(!passive&&!e.refused)remoteUncertain={id,boot:expectedBoot};if(e.refused)remoteNotice='Commande refusée : '+e.message;throw e;}
-  if(passive&&remoteUncertain){const u=remoteUncertain;if(a.boot===u.boot){a=await ACSCTransport.execute('GET_RECEIPT',u.id);remoteNotice=a.boot===u.boot&&a.receiptFound?'Dernière commande confirmée':'Dernière commande non confirmée — vérifier avant de recommencer';}else remoteNotice='ESP32 redémarré — ancienne commande non confirmable';remoteUncertain=null;}
+  if(passive&&remoteUncertain){const u=remoteUncertain;if(a.boot===u.boot){a=await ACSCTransport.execute('GET_RECEIPT',u.id);remoteNotice=a.boot===u.boot&&a.receiptFound?'Dernière commande confirmée':'Dernière commande non confirmée — vérifier avant de recommencer';}else remoteNotice='Panneaux redémarrés — ancienne commande non confirmable';remoteUncertain=null;}
   if(epoch!==remoteEpoch) return;
   const v=a.state;
   if(!v||!Number.isFinite(v.ms)||v.ms<0||v.ms>99000||typeof v.running!=='boolean'||typeof v.blank!=='boolean'||typeof v.alarm!=='boolean')throw Error('État invalide');
@@ -1605,10 +1605,10 @@ async function remoteCommand(cmd,value=''){
   remoteAlarmEvent=a.alarmEvent;
   remoteBoot=a.boot;remoteRevision=a.revision;
   shot.ms=v.ms;shot.running=v.running;shot.deadline=now()+v.ms;shot.blank=v.blank;shot.alarm=v.alarm;
-  const wasReady=remoteReady;if(remoteBoot!==expectedBoot)remotePending=null;remoteFailures=0;remoteReady=true;remoteError='';remoteNext=0;if(!passive)remoteNotice='';
+  const wasReady=remoteReady;if(remoteBoot!==expectedBoot)remotePending=null;remoteFailures=0;remoteReady=true;remoteError='';remoteNext=0;if(!passive)remoteNotice='';const wasTimer=remoteTimerOwns;remoteTimerOwns=!!(a.timer&&['running','paused','zero','show'].includes(a.timer.phase));if(remoteTimerOwns)remoteNotice='Un minuteur est actif. Arrête-le avant de lancer les 24 secondes.';else if(wasTimer)remoteNotice='';
   if(current==='shotclock'){
    renderShot(!wasReady);
-   if(newAlarm&&shot.autoHorn&&!document.hidden)playHorn(shot.hornDuration*1000);
+   if(newAlarm&&shot.autoHorn&&!document.hidden)playHorn(shot.hornDuration*1000);if(cmd==='HORN')playHorn(shot.hornDuration*1000);
   }
  }catch(e){remoteReady=false;remoteFailures++;remoteNext=Date.now()+(remoteFailures===1?150:1000);remoteError=remoteFailures===1?'Connexion instable — vérification en cours':'Connexion indisponible — reconnexion en cours';remotePending=null;}
  })();
@@ -1621,9 +1621,9 @@ async function remoteCommand(cmd,value=''){
 }
 const remoteBuildBase=buildShot;
 buildShot=function(){remoteBuildBase();if(!ACSCTransport.available)return;
- remoteReady=false;remoteFailures=0;remoteError='';remoteNotice='';remotePending=null;
+ remoteReady=false;remoteFailures=0;remoteError='';remoteNotice='';remotePending=null;remoteTimerOwns=false;
  for(const [id,cmd,val] of [['r24','RESET',24],['r14','RESET',14],['minus','ADJUST',-1],['plus','ADJUST',1]])$(id).onclick=()=>{prepareAudio();if(cmd==='RESET')stopHorn();remoteCommand(cmd,val);};
- $('horn').onclick=()=>{if(!remoteReady||remoteBusy)return;if(hornPlaying){stopHorn();return;}playHorn(shot.hornDuration*1000);remoteCommand('HORN');};
+ $('horn').onclick=()=>{if(!remoteReady||remoteBusy)return;if(hornPlaying){stopHorn();return;}remoteCommand('HORN');};
  $('start').onclick=()=>{prepareAudio();remoteCommand(shot.running?'PAUSE':'START');};
  $('blank').onclick=()=>remoteCommand('BLANK',shot.blank?'0':'1');
  $('auto-start').onchange=e=>remoteCommand('AUTO_START',e.target.checked?'1':'0');
@@ -1674,13 +1674,13 @@ document.addEventListener('DOMContentLoaded',()=>{
 // V0.20.1 : horloge ESP32, lecture avant toute synchronisation automatique.
 let clockWriting=false, clockQueued=null, alarmSent=null, alarmBoot="", alarmDirty=true;
 let alarmRetryAt=0, alarmNotice="", clockFailures=0;
-let clockReady=false, clockTask=null, clockBoot='', clockEpoch=0, clockNext=0, clockNotice='Connexion à l’horloge ESP32…';
+let clockReady=false, clockTask=null, clockBoot='', clockEpoch=0, clockNext=0, clockNotice='Connexion à l’horloge des panneaux…';
 function clockRemoteUI(){
  if(current!=='clock'||!$('sync-status'))return;
  $('sync').disabled=clockWriting||!clockBoot||clockFailures>0;
  $('apply-time').disabled=clockWriting||!clockReady||clockFailures>0;
  if(!clockReady){$('clock-time').textContent='--:--:--';$('clock-date').textContent='';$('cp1').innerHTML='';$('cp2').innerHTML='';$('sync-status').textContent=clockNotice;}
- const note=$('alarm-sync-status');if(note)note.textContent='Horloge et alarmes ESP32 — restitution sonore simulée.'+(alarmNotice?' '+alarmNotice:'')+(clockFailures&&clockReady?' Heure estimée — vérification de la connexion…':'');
+ const note=$('alarm-sync-status');if(note)note.textContent='Horloge des panneaux — restitution sonore simulée.'+(alarmNotice?' '+alarmNotice:'')+(clockFailures&&clockReady?' Heure estimée — vérification de la connexion…':'');
 }
 async function clockRemote(cmd='CLOCK_GET',value=''){
  if(!ACSCTransport.available||current!=='clock'||document.hidden)return;
@@ -1711,11 +1711,11 @@ async function clockRemote(cmd='CLOCK_GET',value=''){
       const ack=await ACSCTransport.execute('ALARM_CONFIG',payload,clockBoot);
       if(generation!==clockEpoch)return;
       if(ack.alarmCount!==payload.split(";").filter(Boolean).length)throw Error("Nombre d’occurrences non confirmé");
-      alarmSent=payload;
+      alarmSent=payload;console.info('ALARM_CONFIG',ack.alarmCount,'occurrences confirmées');
       if(current==='clock')applyRemoteAlarm(ack.clockAlarm);
      }
-     alarmDirty=alarmPayload()!==payload;alarmNotice=alarmDirty?'Programmation des alarmes en cours…':`${payload.split(';').filter(Boolean).length} occurrence(s) confirmée(s) par l’ESP32.`;
-    }catch(e){if(generation===clockEpoch){alarmRetryAt=Date.now()+10000;alarmNotice='Alarmes non synchronisées : '+(e.message||'erreur')+'. Nouvelle tentative dans 10 s.';console.warn('ALARM_CONFIG',e);}}
+     alarmDirty=alarmPayload()!==payload;alarmNotice=alarmDirty?'Programmation des alarmes en cours…':`Alarmes synchronisées.`;
+    }catch(e){if(generation===clockEpoch){alarmRetryAt=Date.now()+10000;alarmNotice='Alarmes non synchronisées. Nouvelle tentative dans 10 s.';console.warn('ALARM_CONFIG',e);}}
    }
   }catch(e){if(generation===clockEpoch){
    if(cmd==='CLOCK_GET'){clockFailures++;if(clockFailures>=2||!clockReady){clockReady=false;clockBoot='';clockNotice='Horloge indisponible — nouvelle tentative';}}
@@ -1727,9 +1727,9 @@ async function clockRemote(cmd='CLOCK_GET',value=''){
 }
 if(ACSCTransport.available){
  const baseClock20=buildClock;
- buildClock=function(){clockEpoch++;clockReady=false;clockNotice='Lecture de l’heure ESP32…';baseClock20();clockRemoteUI();};
+ buildClock=function(){clockEpoch++;clockReady=false;clockNotice='Lecture de l’heure des panneaux…';baseClock20();clockRemoteUI();};
  setInterval(()=>{if(current==='clock'&&Date.now()>=clockNext)clockRemote();},250);
- const invalidateClock=()=>{clockEpoch++;clockReady=false;clockFailures=0;clockBoot='';clockQueued=null;clockNotice='Connexion à l’horloge ESP32…';clockRemoteUI();};
+ const invalidateClock=()=>{clockEpoch++;clockReady=false;clockFailures=0;clockBoot='';clockQueued=null;clockNotice='Connexion à l’horloge des panneaux…';clockRemoteUI();};
  window.addEventListener('offline',invalidateClock);
  window.addEventListener('online',()=>clockRemote());
  document.addEventListener('visibilitychange',()=>{if(document.hidden)invalidateClock();else clockRemote();});
@@ -1768,4 +1768,121 @@ function remoteAlarmSound(){
  const slot=Math.floor(elapsed/cycle);
  if((a.pattern==='single'&&slot>0)||(a.pattern==='double'&&slot>1))return;
  if(slot!==activeAlarm.lastSignal){activeAlarm.lastSignal=slot;const left=a.hornDuration*1000-elapsed%cycle;if(left>0)playHorn(Math.min(left,a.duration*1000-elapsed));}
+}
+
+// V0.20.3 — autonomous countdowns. The existing protocol-2 envelope and
+// personal favourites remain unchanged. The controller owns the active run.
+const timerActivePhases=['running','paused','zero','show'];
+const timerEffectNames=['fixed','double','pulse','blink'];
+const timerColorKeys=['violet','blue','green','red','orange'];
+const timerSettingKeys=[...timerColorKeys,'brightness','bb','effect','lastEffect','speed','intensity','autoHorn','hornDuration','endBorder','zero','animDuration'];
+let timerReady=false,timerBoot='',timerRevision=-1,timerTask=null,timerWriting=false,timerUncertain=null,timerSnapshot=null,timerDraft=null,timerClock=null,timerReceived=0,timerNotice='',timerEpoch=0,timerNext=0,timerDialog=null;
+function timerEncode(c,target=c.kind==='date'?new Date(c.target).getTime():0){
+ return [c.kind==='date'?1:0,c.duration,target,+c.autoHorn,Math.round(c.hornDuration*1000),c.zero,c.animDuration,+c.endBorder,c.brightness,c.bb,c.speed,c.intensity,timerEffectNames.indexOf(c.effect),timerEffectNames.indexOf(c.lastEffect),...timerColorKeys.map(k=>parseInt(c[k].slice(1),16))].join(',');
+}
+function timerAnimation(seed,slot){
+ const bagFor=cycle=>{let x=(seed^Math.imul(cycle+1,0x9e3779b9))>>>0;if(!x)x=0x6d2b79f5;const bag=Array.from({length:30},(_,i)=>i);for(let i=29;i>0;i--){x^=x<<13;x^=x>>>17;x^=x<<5;x>>>=0;const j=x%(i+1);[bag[i],bag[j]]=[bag[j],bag[i]];}return bag;};
+ slot=Math.max(0,Math.floor(slot));const cycle=Math.floor(slot/30),bag=bagFor(cycle);if(cycle&&bag[0]===bagFor(cycle-1)[29])[bag[0],bag[1]]=[bag[1],bag[0]];return bag[slot%30];
+}
+function timerLocalDate(ms){const d=new Date(ms);return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;}
+function timerDecode(raw){
+ if(typeof raw!=='string'||!/^\d+(,\d+){18}$/.test(raw))throw Error('Configuration invalide');
+ const v=raw.split(',').map(Number),max=[1,359999,4102444800000,1,10000,60,30,1,100,100,10,100,3,3,16777215,16777215,16777215,16777215,16777215];
+ if(v.some((x,i)=>!Number.isSafeInteger(x)||x>max[i])||v[1]<1||v[4]<100||v[5]<1||v[6]<2||v[8]<5||v[10]<1||(v[0]?v[2]<946684800000:v[2]!==0))throw Error('Configuration invalide');
+ const c={kind:v[0]?'date':'duration',duration:v[1],target:v[0]?timerLocalDate(v[2]):'',autoHorn:!!v[3],hornDuration:v[4]/1000,zero:v[5],animDuration:v[6],endBorder:!!v[7],brightness:v[8],bb:v[9],speed:v[10],intensity:v[11],effect:timerEffectNames[v[12]],lastEffect:timerEffectNames[v[13]]};
+ timerColorKeys.forEach((k,i)=>c[k]='#'+v[i+14].toString(16).padStart(6,'0'));return {c,target:v[2]};
+}
+function timerError(e){return ({SHOT_ACTIVE:'Les 24 secondes sont actives. Arrête-les avant de lancer le minuteur.',CLOCK_NOT_SYNCED:'Synchronise d’abord l’heure dans le menu Horloge.',INVALID_COMMAND_OR_VALUE:'Commande refusée : vérifie la durée, la date ou l’état du minuteur.',BOOT_CHANGED:'Les panneaux ont redémarré. Vérification en cours.'})[e.message]||'Commande non confirmée — vérification en cours.';}
+function timerClockNow(){return timerClock?.valid?timerClock.epochMs+now()-timerReceived:NaN;}
+function timerApply(a){
+ const v=a.timer,cl=a.clock;
+ if(!v||!['ready','running','paused','zero','show','done'].includes(v.phase)||!Number.isSafeInteger(v.ms)||v.ms<0||v.ms>4102444800000||!Number.isSafeInteger(v.elapsed)||v.elapsed<0||!Number.isSafeInteger(v.event)||v.event<0||!Number.isInteger(v.seed)||v.seed<0||v.seed>0xffffffff||typeof v.blank!=='boolean'||typeof v.horn!=='boolean'||typeof v.configured!=='boolean'||!cl||typeof cl.valid!=='boolean'||!Number.isSafeInteger(cl.epochMs))throw Error('État minuteur invalide');
+ const decoded=timerDecode(v.config),active=timerActivePhases.includes(v.phase),old=timerSnapshot;
+ if(active&&!v.configured)throw Error('Configuration absente');
+ if(a.boot===timerBoot&&a.revision<timerRevision)throw Error('État ancien');
+ const fresh=timerReady&&a.boot===timerBoot&&old&&v.event>old.event;
+ if(active){if(!timerDraft)timerDraft=mc;mc={...timerDraft,...decoded.c};}
+ else if(timerDraft){mc=timerDraft;timerDraft=null;}
+ timerBoot=a.boot;timerRevision=a.revision;timerReceived=now();timerClock=cl;timerSnapshot={...v,target:decoded.target};timerReady=true;
+ mt.state=v.phase;mt.ms=active?v.ms: v.phase==='done'?0:mc.duration*1000;mt.blank=v.blank;mt.deadline=timerReceived+v.ms;
+ if(v.phase==='show'){mt.showStart=timerReceived-Math.max(0,v.elapsed-decoded.c.zero*1000);if(old?.phase!=='show'||old?.seed!==v.seed||old?.config!==v.config)mt.slot=-1;}
+ if(current==='timer'&&(old?.config!==v.config||timerActivePhases.includes(old?.phase)!==active))timerFieldsSync();
+ if(fresh&&v.horn&&current==='timer'&&!document.hidden)playHorn(Math.max(1,decoded.c.hornDuration*1000-v.elapsed));
+ if(current==='timer'&&old?.horn&&!v.horn&&hornPlaying)stopHorn();
+}
+function timerFieldsSync(){
+ if(current!=='timer'||!$('mt-kind'))return;
+ $('mt-kind').value=mc.kind;$('mt-target').value=mc.target;mtFields();
+ for(const k of timerSettingKeys){const el=$('mt-'+k);if(!el)continue;if(el.type==='checkbox')el.checked=mc[k];else el.value=mc[k];const label=$('mt-'+k+'-value');if(label)label.textContent=mc[k]+(['brightness','bb','intensity'].includes(k)?' %':['hornDuration','zero','animDuration'].includes(k)?' s':'');}
+}
+async function timerRequest(command='TIMER_GET',value=''){
+ const passive=command==='TIMER_GET';
+ if(timerTask){if(passive)return false;await timerTask;}
+ if(timerTask||(!passive&&(!timerReady||timerWriting||timerUncertain)))return false;
+ const epoch=timerEpoch,id=ACSCNewId(),boot=timerBoot;
+ if(!passive){timerWriting=true;timerNotice='Commande en cours…';timerUncertain={id,boot};}
+ timerTask=(async()=>{
+  try{
+   let a=await ACSCTransport.execute(command,value,boot,id);
+   if(epoch!==timerEpoch)return false;
+   if(passive&&timerUncertain){const u=timerUncertain;if(a.boot===u.boot){a=await ACSCTransport.execute('GET_RECEIPT',u.id);timerNotice=a.boot===u.boot&&a.receiptFound?'Dernière commande confirmée.':'Dernière commande non confirmée — vérifie l’état avant de recommencer.';}else timerNotice='Panneaux redémarrés — ancienne commande non confirmable.';if(epoch!==timerEpoch)return false;timerUncertain=null;}
+   timerApply(a);if(!passive){timerUncertain=null;timerNotice='';}else if(['Connexion indisponible — reconnexion en cours.','Connexion aux panneaux…'].includes(timerNotice))timerNotice='';return true;
+  }catch(e){if(epoch===timerEpoch){if(!passive){if(e.refused)timerUncertain=null;else timerUncertain={id,boot};timerNotice=timerError(e);}else if(!timerNotice||timerNotice==='Commande en cours…')timerNotice='Connexion indisponible — reconnexion en cours.';timerReady=false;timerFieldsSync();console.warn('TIMER',command,e);}return false;}
+ })();
+ try{return await timerTask;}finally{timerTask=null;timerWriting=false;timerNext=Date.now()+500;if(current==='timer')mtRender();}
+}
+const timerOriginalRemaining=mtRemaining;
+mtRemaining=function(){if(!ACSCTransport.available)return timerOriginalRemaining();if(!timerReady)return 0;if(mt.state==='running')return Math.max(0,timerSnapshot.ms-(now()-timerReceived));if(mt.state==='ready'&&mtDate())return Math.max(0,mtTarget()-timerClockNow())||0;return mt.ms;};
+const timerOriginalRender=mtRender;
+mtRender=function(){
+ if(current!=='timer'||!$('mt-panel'))return;
+ if(!ACSCTransport.available){timerOriginalRender();return;}
+ if(timerReady)timerOriginalRender();
+ const active=timerActivePhases.includes(mt.state),locked=!timerReady||timerWriting||!!timerUncertain;
+ const note=$('mt-remote-note');if(note)note.textContent=timerNotice||(timerReady?'Minuteur autonome — restitution sonore et lumineuse simulée.':'Connexion aux panneaux…');
+ if(!timerReady){$('mt-time').textContent='--';$('mt-status').textContent='État des panneaux indisponible';if(mt.key!=='remote-unavailable'){$('mt-panel').innerHTML=p12Pair(display('  '));mt.key='remote-unavailable';}}
+ // During an active run, the selected personal favourite is not overwritten.
+ $('mt-config').hidden=['running','paused'].includes(mt.state);
+ for(const el of page.querySelectorAll('#content button,#content input,#content select'))el.disabled=locked;
+ if(timerReady&&!locked&&mtDate()&&!active&&!timerClock?.valid){$('mt-toggle').disabled=true;if(note)note.textContent='Synchronise d’abord l’heure dans le menu Horloge.';}
+};
+function timerStart(){prepareAudio();if(mtDate()&&!(mtTarget()>timerClockNow())){alert('Choisis une date future et vérifie l’heure des panneaux.');return;}return timerRequest('TIMER_START',timerEncode(mc));}
+const timerOriginalReset=mtReset;
+mtReset=function(){timerOriginalReset();if(ACSCTransport.available&&timerReady&&!timerWriting&&!timerUncertain&&!timerDraft&&(timerSnapshot?.phase==='done'||timerSnapshot?.blank))timerRequest('TIMER_CLEAR');};
+const timerOriginalBuild=buildTimer;
+buildTimer=function(){
+ timerOriginalBuild();if(!ACSCTransport.available)return;
+ const notes=page.querySelectorAll('.simulation-note');if(notes.length){notes[0].id='mt-remote-note';notes[notes.length-1].textContent='Les effets sont visualisés sur le téléphone. Les sorties physiques seront testées ultérieurement.';}
+ $('mt-toggle').onclick=()=>{prepareAudio();if(mt.state==='running')return timerRequest(mtDate()?'TIMER_STOP':'TIMER_PAUSE');if(mt.state==='paused')return timerRequest('TIMER_RESUME');return timerStart();};
+ $('mt-reset').onclick=()=>{if(mtBusy())return timerRequest('TIMER_RESET');mtReset();};
+ $('mt-stop').onclick=()=>timerRequest('TIMER_STOP');$('mt-blank').onclick=()=>timerRequest('TIMER_BLANK',mt.blank?'0':'1');
+ $('mt-stop-show').onclick=()=>{stopHorn();return timerRequest('TIMER_END_SHOW');};
+ $('horn').onclick=async()=>{if(hornPlaying){stopHorn();return;}prepareAudio();if(await timerRequest('TIMER_HORN')&&current==='timer')playHorn(mc.hornDuration*1000);};
+ for(const k of timerSettingKeys){const el=$('mt-'+k),original=el.oninput;el.oninput=e=>{if(!mtBusy())return original(e);const label=$('mt-'+k+'-value');if(label)label.textContent=el.value;};el.onchange=async()=>{if(!mtBusy())return;const value=el.type==='checkbox'?el.checked:el.type==='range'?+el.value:el.value;const c={...mc,[k]:value};if(await timerRequest('TIMER_CONFIG',timerEncode(c,timerSnapshot.target))&&timerDraft){timerDraft[k]=value;try{localStorage.setItem('acsc-timer-v08',JSON.stringify(timerDraft));}catch(e){}}timerFieldsSync();};}
+ // The historical configuration panel remains usable during the final show.
+ // Explicitly stop the old run before replaying a configuration action.
+ const cfg=$('mt-config');
+ const replace=async(e)=>{if(!['zero','show'].includes(mt.state))return;const el=e.target.closest('button,input,select');if(!el||e.type==='click'&&el.tagName!=='BUTTON'||e.type==='change'&&!['mt-kind','mt-target'].includes(el.id))return;
+  e.preventDefault();e.stopImmediatePropagation();const val=el.value;if(!confirm('Arrêter le minuteur actuel ?')){timerFieldsSync();return;}
+  if(await timerRequest('TIMER_END_SHOW')){if(!el.isConnected)return;if(e.type==='change'){el.value=val;el.dispatchEvent(new Event('change',{bubbles:true}));}else el.click();}else timerFieldsSync();
+ };
+ cfg.addEventListener('click',replace,true);cfg.addEventListener('change',replace,true);
+ const presets=$('mt-save-fav'),presetOriginal=presets.onclick;presets.onclick=()=>{if(!timerDraft)return presetOriginal();const fields=mc.presets.map((_,i)=>$('mt-fav-'+i));if(fields.some(el=>!el.value||!el.checkValidity())){$('mt-fav-error').textContent='Durées invalides.';return;}timerDraft.presets=fields.map(el=>+el.value);mc.presets=timerDraft.presets;try{localStorage.setItem('acsc-timer-v08',JSON.stringify(timerDraft));}catch(e){}mc.presets.forEach((v,i)=>$('mt-preset-'+i).textContent=mtFormat(v));$('mt-fav-error').textContent='';};
+ timerFieldsSync();mtRender();if(!timerReady)timerRequest();
+};
+function timerLeave(){if(timerDialog){timerDialog.close();timerDialog.remove();timerDialog=null;}current='home';page.hidden=true;home.hidden=false;sim.hidden=true;renderShot(true);saveScreen191();window.scrollTo(0,0);}
+function mtHome(){
+ if(ACSCTransport.available&&(!timerReady||timerWriting||timerUncertain)){if(!confirm('État du minuteur non confirmé. Revenir à l’accueil sans envoyer de commande ?'))return;timerLeave();return;}
+ if(!mtBusy()){timerLeave();return;}
+ if(timerDialog)return;
+ const d=document.createElement('dialog');timerDialog=d;d.style.cssText='max-width:min(90vw,400px);background:#252529;color:white;border:1px solid #666;border-radius:12px;padding:18px';d.innerHTML='<p><strong>Revenir à l’accueil ?</strong></p><p>Que souhaites-tu faire du minuteur actif ?</p><div style="display:grid;gap:10px"><button class="control-button" id="timer-continue">Continuer le minuteur</button><button class="control-button" id="timer-stop-home">Arrêter le minuteur</button><button class="control-button" id="timer-cancel-home">Annuler</button></div><p id="timer-dialog-note" role="status"></p>';
+ document.body.append(d);d.showModal();const close=()=>{d.close();d.remove();timerDialog=null;};d.addEventListener('cancel',e=>{e.preventDefault();close();});$('timer-cancel-home').onclick=close;$('timer-continue').onclick=timerLeave;
+ $('timer-stop-home').onclick=async()=>{if(!ACSCTransport.available){mtReset();timerLeave();return;}for(const b of d.querySelectorAll('button'))b.disabled=true;if(await timerRequest('TIMER_STOP'))timerLeave();else{for(const b of d.querySelectorAll('button'))b.disabled=false;$('timer-dialog-note').textContent='Arrêt non confirmé. Vérifie la connexion avant de recommencer.';}};
+}
+if(ACSCTransport.available){
+ const timerNavBase=openPage;openPage=function(p){if(p==='timer'){timerReady=false;timerNotice='';}timerNavBase(p);};
+ const timerRefresh=()=>{if(current==='timer'&&!document.hidden&&!timerTask&&Date.now()>=timerNext)timerRequest();};
+ setInterval(timerRefresh,250);
+ const timerInvalidate=()=>{timerEpoch++;timerReady=false;timerNotice='Connexion aux panneaux…';if(current==='timer')mtRender();};
+ window.addEventListener('offline',timerInvalidate);window.addEventListener('online',()=>{timerNext=0;timerRefresh();});document.addEventListener('visibilitychange',()=>{if(document.hidden)timerInvalidate();else{timerNext=0;timerRefresh();}});
 }

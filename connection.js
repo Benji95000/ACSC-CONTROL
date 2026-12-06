@@ -88,7 +88,7 @@
                 data.device !== "ACSC CONTROL" ||
                 data.role !== "master"
             ) {
-                throw new Error("ESP32 non reconnu");
+                throw new Error("Panneaux non reconnus");
             }
 
             if (!connected) {
